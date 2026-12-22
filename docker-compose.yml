@@ -29,6 +29,7 @@ services:
       - backend
     ports:
       - "3000:80"
+      - "3443:443"
 
 volumes:
   formcheck_storage:
