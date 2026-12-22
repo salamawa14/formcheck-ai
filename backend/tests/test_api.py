@@ -1,0 +1,74 @@
+"""End-to-end API integration tests for Auth, 6-Exercise Live & Video routes, History, Coach Q&A, and PDF generation."""
+
+import base64
+import cv2
+from fastapi.testclient import TestClient
+import numpy as np
+
+from app.main import app
+
+
+def _make_blank_jpeg_b64() -> str:
+    img = np.full((360, 360, 3), 220, dtype=np.uint8)
+    ok, buf = cv2.imencode(".jpg", img)
+    assert ok
+    return base64.b64encode(buf.tobytes()).decode("ascii")
+
+
+def test_health_and_six_exercises():
+    with TestClient(app) as client:
+        h = client.get("/api/health")
+        assert h.status_code == 200
+        assert h.json()["supported_exercises"] == 6
+
+        ex = client.get("/api/exercises")
+        assert ex.status_code == 200
+        assert len(ex.json()["exercises"]) == 6
+
+
+def test_register_login_live_workout_history_and_pdf():
+    with TestClient(app) as client:
+        demo = client.post("/api/auth/demo")
+        assert demo.status_code == 200
+        token = demo.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        me = client.get("/api/auth/me", headers=headers)
+        assert me.status_code == 200
+        assert me.json()["user"]["email"] == "athlete@formcheck.local"
+
+        # Start live squat session, send a frame, finish session
+        start = client.post("/api/exercises/live/start", json={"exercise_id": "squat"}, headers=headers)
+        assert start.status_code == 200
+        sid = start.json()["session_id"]
+
+        frame_resp = client.post(
+            "/api/exercises/live/frame",
+            json={"session_id": sid, "frame_base64": _make_blank_jpeg_b64(), "timestamp": 0.2},
+            headers=headers,
+        )
+        assert frame_resp.status_code == 200
+        assert "annotated_frame_base64" in frame_resp.json()
+
+        fin = client.post("/api/exercises/live/finish", json={"session_id": sid}, headers=headers)
+        assert fin.status_code == 200
+        rec_id = fin.json()["record_id"]
+
+        # Ask AI coach
+        ask = client.post(
+            "/api/coach/ask",
+            json={"question": "How can I improve my squat depth?", "record_type": "workout", "record_id": rec_id},
+            headers=headers,
+        )
+        assert ask.status_code == 200
+        assert len(ask.json()["answer"]) > 15
+
+        # History & PDF download
+        hist = client.get("/api/history", headers=headers)
+        assert hist.status_code == 200
+        assert len(hist.json()["workouts"]) >= 1
+
+        pdf = client.get(f"/api/reports/workout/{rec_id}/pdf", headers=headers)
+        assert pdf.status_code == 200
+        assert pdf.headers["content-type"] == "application/pdf"
+        assert pdf.content[:4] == b"%PDF"
