@@ -70,6 +70,17 @@ export default function PostureCheckView({ onSessionSaved }) {
   async function openSlotCamera(slotKey) {
     stopCam();
     setError('');
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      const nativeCamInput = document.getElementById(`native-cam-posture-${slotKey}`);
+      if (nativeCamInput) {
+        nativeCamInput.click();
+        return;
+      }
+      setError(
+        `In-browser live camera requires HTTPS on mobile. Open https://${window.location.hostname}:3443 or use Upload.`
+      );
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 960 }, height: { ideal: 1280 } },
@@ -271,6 +282,14 @@ export default function PostureCheckView({ onSessionSaved }) {
                   >
                     <Upload size={15} /> Upload
                   </label>
+                  <input
+                    id={`native-cam-posture-${slot.key}`}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    style={{ display: 'none' }}
+                    onChange={(e) => handleFilePicked(slot.key, e.target.files?.[0])}
+                  />
                   <input
                     id={`file-posture-${slot.key}`}
                     type="file"
