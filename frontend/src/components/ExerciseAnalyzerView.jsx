@@ -125,6 +125,11 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
     setResult(null);
     setCoachAnswers([]);
     setLiveAnnotatedSrc('');
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+      const httpsUrl = `https://${window.location.hostname}:3443`;
+      setError(`Mobile browsers require HTTPS for live streaming. Open ${httpsUrl} on your Wi-Fi (zero lag) or use Video Upload -> Record with Camera.`);
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } },
@@ -156,13 +161,13 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
     const vid = videoRef.current;
     if (vid.readyState >= 2 && vid.videoWidth > 0) {
       const canvas = canvasRef.current;
-      const targetW = 540;
+      const targetW = 460;
       const scale = targetW / vid.videoWidth;
       canvas.width = targetW;
       canvas.height = Math.round(vid.videoHeight * scale);
       const ctx = canvas.getContext('2d');
       ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-      const frameB64 = canvas.toDataURL('image/jpeg', 0.72);
+      const frameB64 = canvas.toDataURL('image/jpeg', 0.66);
       const elapsed = performance.now() / 1000 - startTimeRef.current;
 
       try {
@@ -184,7 +189,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
     }
 
     if (loopActiveRef.current) {
-      setTimeout(pumpLiveFrame, 115);
+      setTimeout(pumpLiveFrame, 70);
     }
   }
 
@@ -326,20 +331,39 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                 ) : (
                   <div className="upload-dropzone">
                     <Upload size={34} style={{ color: 'var(--accent-primary)', marginBottom: '0.6rem' }} />
-                    <h3>Upload Workout Clip (MP4 / MOV / WebM)</h3>
+                    <h3>Record or Upload Workout Clip</h3>
                     <p style={{ fontSize: '0.86rem', maxWidth: 420, margin: '0 auto 1.1rem' }}>
-                      RTMPose processes your repetitions frame-by-frame, drawing live joint angles, rep counters, and form alerts.
+                      Film a quick set with your phone camera or pick a saved video — RTMPose draws live joint angles and counts reps.
                     </p>
-                    <input
-                      id="workout-video-input"
-                      type="file"
-                      accept="video/*"
-                      onChange={(e) => {
-                        setVideoFile(e.target.files?.[0] || null);
-                        setResult(null);
-                      }}
-                      style={{ color: '#cbd5e1', fontSize: '0.86rem' }}
-                    />
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+                      <label htmlFor="native-record-video-input" className="btn btn-primary" style={{ cursor: 'pointer' }}>
+                        <Camera size={16} /> Record with Camera
+                      </label>
+                      <input
+                        id="native-record-video-input"
+                        type="file"
+                        accept="video/*"
+                        capture="environment"
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          setVideoFile(e.target.files?.[0] || null);
+                          setResult(null);
+                        }}
+                      />
+                      <label htmlFor="workout-video-input" className="btn btn-secondary" style={{ cursor: 'pointer' }}>
+                        <Upload size={16} /> Choose Video File
+                      </label>
+                      <input
+                        id="workout-video-input"
+                        type="file"
+                        accept="video/*"
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          setVideoFile(e.target.files?.[0] || null);
+                          setResult(null);
+                        }}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
@@ -359,7 +383,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                   </button>
                 ) : (
                   <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                    {videoFile ? `Selected: ${videoFile.name}` : 'Full body visible from head to ankles'}
+                    {videoFile ? `Ready: ${videoFile.name}` : 'Full body visible from head to ankles'}
                   </span>
                 )}
 
@@ -389,9 +413,18 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                   <div className="upload-dropzone">
                     <Camera size={34} style={{ color: 'var(--accent-primary)', marginBottom: '0.5rem' }} />
                     <h3>Live Camera Form Coach</h3>
-                    <p style={{ fontSize: '0.86rem', maxWidth: 400, margin: '0 auto' }}>
-                      Press &ldquo;Start Live Session&rdquo; to stream frames through RTMPose for real-time rep counting and angle cues.
+                    <p style={{ fontSize: '0.86rem', maxWidth: 420, margin: '0 auto 0.9rem' }}>
+                      Press &ldquo;Start Live Session&rdquo; to stream frames over your local Wi-Fi through RTMPose for real-time rep counting.
                     </p>
+                    {typeof window !== 'undefined' && !window.isSecureContext && (
+                      <a
+                        href={`https://${window.location.hostname}:3443`}
+                        className="btn btn-primary"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        Switch to Local Wi-Fi HTTPS ({`https://${window.location.hostname}:3443`})
+                      </a>
+                    )}
                   </div>
                 ) : null}
               </div>
