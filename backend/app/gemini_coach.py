@@ -11,14 +11,46 @@ from typing import Any, Dict, List, Optional
 import httpx
 
 from app.config import settings
+from app.database import get_app_setting, set_app_setting
 
 logger = logging.getLogger(__name__)
+
+GEMINI_SETTING_KEY = "gemini_api_key"
+
+
+def mask_api_key(key: str) -> str:
+    cleaned = (key or "").strip()
+    if not cleaned:
+        return ""
+    if len(cleaned) <= 8:
+        return "****"
+    return f"{cleaned[:5]}...{cleaned[-4:]}"
 
 
 def resolve_gemini_key(override_key: Optional[str] = None) -> str:
     if override_key and override_key.strip():
         return override_key.strip()
+    db_key = get_app_setting(GEMINI_SETTING_KEY)
+    if db_key:
+        return db_key
     return (settings.gemini_api_key or "").strip()
+
+
+def get_gemini_key_status(override_key: Optional[str] = None) -> Dict[str, Any]:
+    db_key = get_app_setting(GEMINI_SETTING_KEY)
+    env_key = (settings.gemini_api_key or "").strip()
+    if db_key:
+        return {"configured": True, "source": "server_db", "masked_key": mask_api_key(db_key)}
+    if env_key:
+        return {"configured": True, "source": "env", "masked_key": mask_api_key(env_key)}
+    if override_key and override_key.strip():
+        return {"configured": True, "source": "browser", "masked_key": mask_api_key(override_key)}
+    return {"configured": False, "source": "none", "masked_key": ""}
+
+
+def save_shared_gemini_key(api_key: str) -> Dict[str, Any]:
+    set_app_setting(GEMINI_SETTING_KEY, api_key)
+    return get_gemini_key_status()
 
 
 async def _call_gemini_generate_content(
