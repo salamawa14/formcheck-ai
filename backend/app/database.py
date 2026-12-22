@@ -71,8 +71,36 @@ class PostureRecord(Base):
     user = relationship("User", back_populates="posture_scans")
 
 
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    key = Column(String(80), primary_key=True, index=True)
+    value = Column(Text, nullable=False, default="")
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), nullable=False)
+
+
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
+
+
+def get_app_setting(key: str) -> str:
+    with SessionLocal() as db:
+        row = db.query(AppSetting).filter(AppSetting.key == key).first()
+        return (row.value or "").strip() if row else ""
+
+
+def set_app_setting(key: str, value: str) -> str:
+    cleaned = (value or "").strip()
+    with SessionLocal() as db:
+        row = db.query(AppSetting).filter(AppSetting.key == key).first()
+        if row is None:
+            row = AppSetting(key=key, value=cleaned, updated_at=datetime.now(timezone.utc))
+            db.add(row)
+        else:
+            row.value = cleaned
+            row.updated_at = datetime.now(timezone.utc)
+        db.commit()
+    return cleaned
 
 
 def get_db() -> Generator[Session, None, None]:

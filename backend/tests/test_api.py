@@ -72,3 +72,32 @@ def test_register_login_live_workout_history_and_pdf():
         assert pdf.status_code == 200
         assert pdf.headers["content-type"] == "application/pdf"
         assert pdf.content[:4] == b"%PDF"
+
+
+def test_cross_device_gemini_key_sync():
+    with TestClient(app) as client:
+        demo = client.post("/api/auth/demo")
+        token = demo.json()["access_token"]
+        headers = {"Authorization": f"Bearer {token}"}
+
+        # Save key from Laptop session
+        save = client.post(
+            "/api/settings/gemini",
+            json={"api_key": "AIzaSyTestCrossDeviceKey12345"},
+            headers=headers,
+        )
+        assert save.status_code == 200
+        assert save.json()["configured"] is True
+        assert save.json()["source"] == "server_db"
+
+        # Query health from Phone session (no X-Gemini-Key header)
+        phone_health = client.get("/api/health")
+        assert phone_health.status_code == 200
+        assert phone_health.json()["gemini_configured"] is True
+        assert phone_health.json()["gemini_masked_key"] == "AIzaS...2345"
+
+        # Clear key cleanly so other tests use offline fallback
+        clear = client.post("/api/settings/gemini", json={"api_key": ""}, headers=headers)
+        assert clear.status_code == 200
+        assert clear.json()["configured"] is False
+

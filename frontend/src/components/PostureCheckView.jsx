@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Download, Send, Timer, Upload, X } from 'lucide-react';
 import { apiRequest, downloadPdfReport, mediaUrl } from '../api';
+import { canUseWebRtcCamera, isLikelyMobileDevice, requestCameraStream } from '../camera';
+import MobileCameraUnlockCard from './MobileCameraUnlockCard';
 
 const VIEW_SLOTS = [
   {
@@ -32,6 +34,7 @@ export default function PostureCheckView({ onSessionSaved }) {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showMobileUnlockGuide, setShowMobileUnlockGuide] = useState(false);
   const [result, setResult] = useState(null);
 
   // Coach Q&A
@@ -60,6 +63,8 @@ export default function PostureCheckView({ onSessionSaved }) {
     setFiles((prev) => ({ ...prev, [slotKey]: file }));
     setPreviews((prev) => ({ ...prev, [slotKey]: URL.createObjectURL(file) }));
     setResult(null);
+    setError('');
+    setShowMobileUnlockGuide(false);
   }
 
   function clearSlot(slotKey) {
@@ -70,21 +75,23 @@ export default function PostureCheckView({ onSessionSaved }) {
   async function openSlotCamera(slotKey) {
     stopCam();
     setError('');
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-      const nativeCamInput = document.getElementById(`native-cam-posture-${slotKey}`);
-      if (nativeCamInput) {
+    setShowMobileUnlockGuide(false);
+    const nativeCamInput = document.getElementById(`native-cam-posture-${slotKey}`);
+
+    if (!canUseWebRtcCamera()) {
+      if (isLikelyMobileDevice() && nativeCamInput) {
         nativeCamInput.click();
         return;
       }
-      setError(
-        `In-browser live camera requires HTTPS on mobile. Open https://${window.location.hostname}:3443 or use Upload.`
-      );
+      setShowMobileUnlockGuide(true);
+      setError('In-browser self-timer camera requires HTTPS or Chrome secure-origin flag.');
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 960 }, height: { ideal: 1280 } },
-        audio: false,
+      const stream = await requestCameraStream({
+        facingMode: isLikelyMobileDevice() ? 'environment' : 'user',
+        idealWidth: 960,
+        idealHeight: 1280,
       });
       streamRef.current = stream;
       setActiveCamSlot(slotKey);
@@ -95,6 +102,12 @@ export default function PostureCheckView({ onSessionSaved }) {
         }
       }, 60);
     } catch (err) {
+      if (isLikelyMobileDevice() && nativeCamInput) {
+        nativeCamInput.click();
+      }
+      if (err.code === 'PERMISSION_DENIED' || err.code === 'INSECURE_ORIGIN') {
+        setShowMobileUnlockGuide(true);
+      }
       setError(err.message || 'Unable to access camera.');
     }
   }
@@ -327,7 +340,12 @@ export default function PostureCheckView({ onSessionSaved }) {
         </button>
       </div>
 
-      {error && <div className="error-banner" style={{ marginBottom: '1.2rem' }}>{error}</div>}
+      {error && <div className="error-banner" style={{ marginBottom: '0.8rem' }}>{error}</div>}
+      {showMobileUnlockGuide && (
+        <div style={{ marginBottom: '1.25rem' }}>
+          <MobileCameraUnlockCard />
+        </div>
+      )}
 
       {/* Posture Results & Corrective Exercise Plan */}
       {result && (

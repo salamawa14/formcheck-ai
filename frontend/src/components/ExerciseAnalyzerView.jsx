@@ -2,15 +2,25 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
+  CircleDot,
   Download,
   FileVideo,
   MessageSquare,
   Play,
+  RefreshCw,
   Send,
   Square,
   Upload,
+  X,
 } from 'lucide-react';
 import { apiRequest, downloadPdfReport, mediaUrl } from '../api';
+import {
+  canUseWebRtcCamera,
+  isLikelyMobileDevice,
+  pickRecorderMimeType,
+  requestCameraStream,
+} from '../camera';
+import MobileCameraUnlockCard from './MobileCameraUnlockCard';
 
 function AngleTimelineChart({ timeline, primaryLabel }) {
   if (!timeline || timeline.length < 3) return null;
@@ -33,14 +43,29 @@ function AngleTimelineChart({ timeline, primaryLabel }) {
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '0.85rem' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          fontSize: '0.78rem',
+          color: 'var(--text-muted)',
+          marginTop: '0.85rem',
+        }}
+      >
         <span>{primaryLabel} Trajectory (RTMPose)</span>
         <span>
           Range: {Math.round(minVal)}° – {Math.round(maxVal)}°
         </span>
       </div>
       <svg viewBox={`0 0 ${width} ${height}`} className="angle-chart-svg" preserveAspectRatio="none">
-        <line x1={pad} y1={height / 2} x2={width - pad} y2={height / 2} stroke="rgba(148,163,184,0.2)" strokeDasharray="4 4" />
+        <line
+          x1={pad}
+          y1={height / 2}
+          x2={width - pad}
+          y2={height / 2}
+          stroke="rgba(148,163,184,0.2)"
+          strokeDasharray="4 4"
+        />
         <polyline fill="none" stroke="var(--accent-primary)" strokeWidth="2.6" points={points} />
       </svg>
     </div>
@@ -50,12 +75,27 @@ function AngleTimelineChart({ timeline, primaryLabel }) {
 export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
   const [selectedId, setSelectedId] = useState('squat');
   const [inputMode, setInputMode] = useState('video'); // video | live
+  const [facingMode, setFacingMode] = useState(() =>
+    isLikelyMobileDevice() ? 'environment' : 'user'
+  );
+
   const [videoFile, setVideoFile] = useState(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState('');
   const [analyzing, setAnalyzing] = useState(false);
   const [error, setError] = useState('');
+  const [showMobileUnlockGuide, setShowMobileUnlockGuide] = useState(false);
   const [result, setResult] = useState(null);
 
-  // Live Camera state
+  // In-App Webcam / Camera Video Recorder state (for "Record with Camera" button)
+  const [recorderOpen, setRecorderOpen] = useState(false);
+  const [isRecordingClip, setIsRecordingClip] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const recorderVideoRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
+  const recordTimerRef = useRef(null);
+
+  // Live Real-Time Stream state
   const [liveActive, setLiveActive] = useState(false);
   const [liveSnapshot, setLiveSnapshot] = useState(null);
   const [liveAnnotatedSrc, setLiveAnnotatedSrc] = useState('');
@@ -65,6 +105,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
   const sessionIdRef = useRef('');
   const loopActiveRef = useRef(false);
   const startTimeRef = useRef(0);
+  const nativeMobileVideoInputRef = useRef(null);
 
   // Coach Q&A state
   const [question, setQuestion] = useState('');
@@ -75,28 +116,178 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
 
   useEffect(() => {
     return () => {
-      stopCameraHardware();
+      stopAllCameraStreams();
     };
   }, []);
 
-  function stopCameraHardware() {
+  function stopAllCameraStreams() {
     loopActiveRef.current = false;
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
+    setIsRecordingClip(false);
+  }
+
+  function assignPickedVideo(file) {
+    if (!file) return;
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
+    setVideoFile(file);
+    setVideoPreviewUrl(URL.createObjectURL(file));
+    setResult(null);
+    setError('');
+  }
+
+  function clearSelectedVideo() {
+    if (videoPreviewUrl) {
+      URL.revokeObjectURL(videoPreviewUrl);
+    }
+    setVideoFile(null);
+    setVideoPreviewUrl('');
+    setResult(null);
   }
 
   function handleSelectExercise(id) {
-    if (liveActive) return;
+    if (liveActive || isRecordingClip) return;
     setSelectedId(id);
     setError('');
   }
 
+  // ------------------- In-App Video Recorder ("Record with Camera") -------------------
+
+  async function handleOpenVideoRecorder(overrideFacing) {
+    const targetFacing = typeof overrideFacing === 'string' ? overrideFacing : facingMode;
+    setError('');
+    setShowMobileUnlockGuide(false);
+
+    // On mobile plain HTTP where WebRTC is unavailable, invoke phone OS native camera recorder
+    if (!canUseWebRtcCamera() || typeof MediaRecorder === 'undefined') {
+      if (isLikelyMobileDevice() && nativeMobileVideoInputRef.current) {
+        nativeMobileVideoInputRef.current.click();
+        return;
+      }
+      setShowMobileUnlockGuide(true);
+      setError('Browser camera access requires localhost or HTTPS.');
+      return;
+    }
+
+    stopAllCameraStreams();
+    clearSelectedVideo();
+
+    try {
+      const stream = await requestCameraStream({
+        facingMode: targetFacing,
+        idealWidth: 960,
+        idealHeight: 720,
+      });
+      streamRef.current = stream;
+      setRecorderOpen(true);
+      setRecordSeconds(0);
+      setTimeout(async () => {
+        if (recorderVideoRef.current) {
+          recorderVideoRef.current.srcObject = stream;
+          await recorderVideoRef.current.play();
+        }
+      }, 60);
+    } catch (err) {
+      stopAllCameraStreams();
+      setRecorderOpen(false);
+      if (isLikelyMobileDevice() && (err.code === 'PERMISSION_DENIED' || err.code === 'INSECURE_ORIGIN')) {
+        setShowMobileUnlockGuide(true);
+      }
+      setError(err.message || 'Unable to open camera for video recording.');
+    }
+  }
+
+  function startClipRecording() {
+    if (!streamRef.current) return;
+    recordedChunksRef.current = [];
+    const mimeType = pickRecorderMimeType();
+    const options = mimeType ? { mimeType } : undefined;
+
+    try {
+      const recorder = new MediaRecorder(streamRef.current, options);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (evt) => {
+        if (evt.data && evt.data.size > 0) {
+          recordedChunksRef.current.push(evt.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const finalMime = recorder.mimeType || mimeType || 'video/webm';
+        const ext = finalMime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(recordedChunksRef.current, { type: finalMime });
+        if (blob.size > 0) {
+          const file = new File([blob], `${selectedId}_recorded_set.${ext}`, { type: finalMime });
+          assignPickedVideo(file);
+        }
+        stopAllCameraStreams();
+        setRecorderOpen(false);
+      };
+
+      recorder.start(250);
+      setIsRecordingClip(true);
+      setRecordSeconds(0);
+      recordTimerRef.current = setInterval(() => {
+        setRecordSeconds((s) => s + 1);
+      }, 1000);
+    } catch (err) {
+      setError(err.message || 'Video recording could not be started.');
+    }
+  }
+
+  function stopClipRecording() {
+    if (recordTimerRef.current) {
+      clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    } else {
+      stopAllCameraStreams();
+      setRecorderOpen(false);
+    }
+  }
+
+  function cancelRecorder() {
+    recordedChunksRef.current = [];
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.onstop = null;
+      mediaRecorderRef.current.stop();
+    }
+    stopAllCameraStreams();
+    setRecorderOpen(false);
+  }
+
+  async function flipCameraLens() {
+    const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
+    setFacingMode(nextFacing);
+    if (recorderOpen && !isRecordingClip) {
+      await handleOpenVideoRecorder(nextFacing);
+    }
+  }
+
+  // ------------------- Video Analysis Upload -------------------
+
   async function handleVideoAnalyze(e) {
     e.preventDefault();
     if (!videoFile) {
-      setError('Select a workout video file first.');
+      setError('Record or choose a workout video clip first.');
       return;
     }
     setError('');
@@ -120,20 +311,22 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
     }
   }
 
+  // ------------------- Real-Time Live Camera Mode -------------------
+
   async function startLiveTrainer() {
     setError('');
+    setShowMobileUnlockGuide(false);
     setResult(null);
     setCoachAnswers([]);
     setLiveAnnotatedSrc('');
-    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
-      const httpsUrl = `https://${window.location.hostname}:3443`;
-      setError(`Mobile browsers require HTTPS for live streaming. Open ${httpsUrl} on your Wi-Fi (zero lag) or use Video Upload -> Record with Camera.`);
-      return;
-    }
+    stopAllCameraStreams();
+    setRecorderOpen(false);
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false,
+      const stream = await requestCameraStream({
+        facingMode,
+        idealWidth: 640,
+        idealHeight: 480,
       });
       streamRef.current = stream;
       if (videoRef.current) {
@@ -151,7 +344,10 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
       setLiveActive(true);
       pumpLiveFrame();
     } catch (err) {
-      stopCameraHardware();
+      stopAllCameraStreams();
+      if (err.code === 'PERMISSION_DENIED' || err.code === 'INSECURE_ORIGIN') {
+        setShowMobileUnlockGuide(true);
+      }
       setError(err.message || 'Camera permission denied or unavailable.');
     }
   }
@@ -195,7 +391,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
 
   async function finishLiveTrainer() {
     loopActiveRef.current = false;
-    stopCameraHardware();
+    stopAllCameraStreams();
     setLiveActive(false);
     if (!sessionIdRef.current) return;
 
@@ -257,15 +453,23 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
             type="button"
             className={`mode-btn ${inputMode === 'video' ? 'active' : ''}`}
             disabled={liveActive}
-            onClick={() => setInputMode('video')}
+            onClick={() => {
+              setInputMode('video');
+              setError('');
+            }}
           >
-            <FileVideo size={16} /> Video Upload
+            <FileVideo size={16} /> Video / Record Clip
           </button>
           <button
             id="mode-live-camera"
             type="button"
             className={`mode-btn ${inputMode === 'live' ? 'active' : ''}`}
-            onClick={() => setInputMode('live')}
+            disabled={isRecordingClip}
+            onClick={() => {
+              cancelRecorder();
+              setInputMode('live');
+              setError('');
+            }}
           >
             <Camera size={16} /> Live Camera
           </button>
@@ -291,10 +495,36 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
         ))}
       </div>
 
+      {/* Hidden native phone OS video recorder fallback */}
+      <input
+        ref={nativeMobileVideoInputRef}
+        id="native-record-video-input"
+        type="file"
+        accept="video/*"
+        capture="environment"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const picked = e.target.files?.[0] || null;
+          if (picked) {
+            setInputMode('video');
+            setShowMobileUnlockGuide(false);
+            assignPickedVideo(picked);
+          }
+        }}
+      />
+
       <div className="workspace-split">
-        {/* Left: Video / Live Camera Stage */}
+        {/* Left: Video / In-App Recorder / Live Camera Stage */}
         <div className="surface-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
+            }}
+          >
             <div>
               <h2 style={{ fontSize: '1.15rem' }}>{selectedExercise?.name}</h2>
               <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
@@ -303,7 +533,18 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
             </div>
 
             {inputMode === 'live' && (
-              <div>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                {!liveActive && (
+                  <button
+                    id="flip-live-lens-btn"
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={flipCameraLens}
+                    title="Switch Front / Rear Camera"
+                  >
+                    <RefreshCw size={15} /> {facingMode === 'environment' ? 'Rear Cam' : 'Front Cam'}
+                  </button>
+                )}
                 {!liveActive ? (
                   <button id="start-live-btn" type="button" className="btn btn-primary" onClick={startLiveTrainer}>
                     <Play size={16} /> Start Live Session
@@ -328,29 +569,79 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                     autoPlay
                     playsInline
                   />
+                ) : recorderOpen ? (
+                  <div style={{ width: '100%', position: 'relative' }}>
+                    <video ref={recorderVideoRef} muted playsInline style={{ width: '100%', maxHeight: 480 }} />
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        gap: '0.6rem',
+                        padding: '0.85rem',
+                        backgroundColor: 'rgba(10, 15, 22, 0.88)',
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      {!isRecordingClip ? (
+                        <>
+                          <button
+                            id="start-clip-rec-btn"
+                            type="button"
+                            className="btn btn-danger"
+                            onClick={startClipRecording}
+                          >
+                            <CircleDot size={16} /> Start Recording
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={flipCameraLens}
+                          >
+                            <RefreshCw size={15} /> Switch Camera
+                          </button>
+                          <button type="button" className="btn btn-secondary btn-icon" onClick={cancelRecorder}>
+                            <X size={16} />
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <span
+                            className="sport-num"
+                            style={{
+                              color: '#ef4444',
+                              fontWeight: 700,
+                              padding: '0.35rem 0.75rem',
+                              background: 'rgba(239,68,68,0.16)',
+                              borderRadius: 8,
+                            }}
+                          >
+                            ● REC {String(Math.floor(recordSeconds / 60)).padStart(2, '0')}:
+                            {String(recordSeconds % 60).padStart(2, '0')}
+                          </span>
+                          <button
+                            id="stop-clip-rec-btn"
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={stopClipRecording}
+                          >
+                            <Square size={15} /> Stop &amp; Use Clip
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                ) : videoPreviewUrl ? (
+                  <video key={videoPreviewUrl} src={videoPreviewUrl} controls playsInline />
                 ) : (
                   <div className="upload-dropzone">
                     <Upload size={34} style={{ color: 'var(--accent-primary)', marginBottom: '0.6rem' }} />
-                    <h3>Record or Upload Workout Clip</h3>
-                    <p style={{ fontSize: '0.86rem', maxWidth: 420, margin: '0 auto 1.1rem' }}>
-                      Film a quick set with your phone camera or pick a saved video — RTMPose draws live joint angles and counts reps.
+                    <h3>Upload or Record Workout Clip</h3>
+                    <p style={{ fontSize: '0.86rem', maxWidth: 430, margin: '0 auto 1.15rem' }}>
+                      Upload a saved workout video or record a live clip directly from your laptop webcam or phone camera.
                     </p>
                     <div style={{ display: 'flex', justifyContent: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-                      <label htmlFor="native-record-video-input" className="btn btn-primary" style={{ cursor: 'pointer' }}>
-                        <Camera size={16} /> Record with Camera
-                      </label>
-                      <input
-                        id="native-record-video-input"
-                        type="file"
-                        accept="video/*"
-                        capture="environment"
-                        style={{ display: 'none' }}
-                        onChange={(e) => {
-                          setVideoFile(e.target.files?.[0] || null);
-                          setResult(null);
-                        }}
-                      />
-                      <label htmlFor="workout-video-input" className="btn btn-secondary" style={{ cursor: 'pointer' }}>
+                      <label htmlFor="workout-video-input" className="btn btn-primary" style={{ cursor: 'pointer' }}>
                         <Upload size={16} /> Choose Video File
                       </label>
                       <input
@@ -358,32 +649,50 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                         type="file"
                         accept="video/*"
                         style={{ display: 'none' }}
-                        onChange={(e) => {
-                          setVideoFile(e.target.files?.[0] || null);
-                          setResult(null);
-                        }}
+                        onChange={(e) => assignPickedVideo(e.target.files?.[0] || null)}
                       />
+
+                      <button
+                        id="open-webcam-recorder-btn"
+                        type="button"
+                        className="btn btn-secondary"
+                        onClick={() => handleOpenVideoRecorder()}
+                      >
+                        <Camera size={16} /> Record with Camera
+                      </button>
                     </div>
                   </div>
                 )}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1rem', gap: '0.75rem', flexWrap: 'wrap' }}>
-                {result?.annotated_video_url ? (
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: '1rem',
+                  gap: '0.75rem',
+                  flexWrap: 'wrap',
+                }}
+              >
+                {result?.annotated_video_url || videoFile ? (
                   <button
                     id="analyze-another-video-btn"
                     type="button"
                     className="btn btn-secondary"
-                    onClick={() => {
-                      setResult(null);
-                      setVideoFile(null);
-                    }}
+                    onClick={clearSelectedVideo}
                   >
-                    Upload Another Set
+                    {result?.annotated_video_url ? 'Analyze Another Set' : 'Change Clip'}
                   </button>
                 ) : (
                   <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                    {videoFile ? `Ready: ${videoFile.name}` : 'Full body visible from head to ankles'}
+                    Full body visible from head to ankles
+                  </span>
+                )}
+
+                {videoFile && !result?.annotated_video_url && (
+                  <span style={{ fontSize: '0.82rem', color: 'var(--accent-primary)', fontWeight: 600 }}>
+                    Clip ready: {videoFile.name}
                   </span>
                 )}
 
@@ -391,7 +700,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                   id="run-video-analysis-btn"
                   type="submit"
                   className="btn btn-primary"
-                  disabled={analyzing || !videoFile}
+                  disabled={analyzing || !videoFile || recorderOpen}
                 >
                   {analyzing ? 'Analyzing with RTMPose...' : 'Analyze Exercise Form'}
                 </button>
@@ -414,17 +723,8 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                     <Camera size={34} style={{ color: 'var(--accent-primary)', marginBottom: '0.5rem' }} />
                     <h3>Live Camera Form Coach</h3>
                     <p style={{ fontSize: '0.86rem', maxWidth: 420, margin: '0 auto 0.9rem' }}>
-                      Press &ldquo;Start Live Session&rdquo; to stream frames over your local Wi-Fi through RTMPose for real-time rep counting.
+                      Press &ldquo;Start Live Session&rdquo; to stream frames over local Wi-Fi through RTMPose for real-time rep counting and form cues.
                     </p>
-                    {typeof window !== 'undefined' && !window.isSecureContext && (
-                      <a
-                        href={`https://${window.location.hostname}:3443`}
-                        className="btn btn-primary"
-                        style={{ textDecoration: 'none' }}
-                      >
-                        Switch to Local Wi-Fi HTTPS ({`https://${window.location.hostname}:3443`})
-                      </a>
-                    )}
                   </div>
                 ) : null}
               </div>
@@ -432,6 +732,16 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
           )}
 
           {error && <div className="error-banner">{error}</div>}
+
+          {showMobileUnlockGuide && (
+            <MobileCameraUnlockCard
+              onUseNativeCamera={() => {
+                if (nativeMobileVideoInputRef.current) {
+                  nativeMobileVideoInputRef.current.click();
+                }
+              }}
+            />
+          )}
 
           {result?.timeline && (
             <AngleTimelineChart

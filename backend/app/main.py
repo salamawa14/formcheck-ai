@@ -32,7 +32,8 @@ from app.gemini_coach import (
     ask_ai_coach,
     generate_posture_coaching,
     generate_workout_coaching,
-    resolve_gemini_key,
+    get_gemini_key_status,
+    save_shared_gemini_key,
 )
 from app.pdf_reporter import build_posture_pdf, build_workout_pdf
 from app.pose_engine import RTMPoseDetector, decode_image_bytes
@@ -103,6 +104,10 @@ class CoachQuestionRequest(BaseModel):
     record_id: int
 
 
+class GeminiKeyUpdateRequest(BaseModel):
+    api_key: str = Field(default="", max_length=300)
+
+
 def _serialize_user(user: User) -> Dict[str, Any]:
     return {
         "id": user.id,
@@ -118,15 +123,33 @@ def _serialize_user(user: User) -> Dict[str, Any]:
 
 @app.get("/api/health")
 def health_check(x_gemini_key: Optional[str] = Header(default=None)):
-    active_key = resolve_gemini_key(x_gemini_key)
+    key_info = get_gemini_key_status(x_gemini_key)
     return {
         "status": "ok",
         "engine": "RTMPose (ONNX Runtime)",
         "rtmpose_mode": settings.rtmpose_mode,
-        "gemini_configured": bool(active_key),
+        "gemini_configured": key_info["configured"],
+        "gemini_source": key_info["source"],
+        "gemini_masked_key": key_info["masked_key"],
         "gemini_model": settings.gemini_model,
         "supported_exercises": len(EXERCISE_CATALOG),
     }
+
+
+@app.get("/api/settings/gemini")
+def read_gemini_settings(
+    x_gemini_key: Optional[str] = Header(default=None),
+    _user: User = Depends(get_current_user),
+):
+    return get_gemini_key_status(x_gemini_key)
+
+
+@app.post("/api/settings/gemini")
+def update_gemini_settings(
+    req: GeminiKeyUpdateRequest,
+    _user: User = Depends(get_current_user),
+):
+    return save_shared_gemini_key(req.api_key)
 
 
 @app.post("/api/auth/register")
