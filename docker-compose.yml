@@ -1,0 +1,35 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: formcheck-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=sqlite:///./storage/formcheck.db
+      - RTMPOSE_MODE=${RTMPOSE_MODE:-balanced}
+      - RTMPOSE_DEVICE=${RTMPOSE_DEVICE:-cpu}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
+    volumes:
+      - formcheck_storage:/app/storage
+      - rtmpose_models:/root/.cache/rtmlib
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: ""
+    container_name: formcheck-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  formcheck_storage:
+  rtmpose_models:
