@@ -215,9 +215,9 @@ export default function PostureCheckView({ theme = 'dark', onSessionSaved }) {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-          <Timer size={16} style={{ color: 'var(--text-muted)' }} />
-          <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Photo Timer:</span>
+        <div className="timer-row">
+          <Timer size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+          <span className="timer-label">Photo Timer:</span>
           <div className="mode-switch">
             {[0, 3, 5].map((sec) => (
               <button
@@ -333,7 +333,7 @@ export default function PostureCheckView({ theme = 'dark', onSessionSaved }) {
         <button
           id="run-posture-scan-btn"
           type="button"
-          className="btn btn-primary"
+          className="btn btn-primary mobile-full-cta"
           style={{ padding: '0.84rem 2.2rem', fontSize: '1rem' }}
           disabled={loading || !files.front || !files.side}
           onClick={handleRunPostureCheck}
