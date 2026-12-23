@@ -352,6 +352,7 @@ textarea {
 
 .exercise-card {
   text-align: left;
+  color: var(--text-primary);
   background: linear-gradient(180deg, var(--key-hover), var(--key-bg));
   border: 1px solid var(--module-border);
   border-radius: 18px;
@@ -374,28 +375,41 @@ textarea {
 .exercise-card.selected {
   background: var(--brand-primary);
   color: var(--brand-primary-ink);
+  border-color: transparent;
   box-shadow: 0 2px 0 var(--brand-primary-edge), inset 0 2px 4px rgba(255, 255, 255, 0.25);
   transform: translateY(4px);
 }
 
 .exercise-index {
   font-family: 'Chakra Petch', sans-serif;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  opacity: 0.65;
+  color: var(--brand-primary);
+  letter-spacing: 0.04em;
+}
+
+.exercise-card.selected .exercise-index {
+  color: var(--brand-primary-ink);
+  opacity: 0.72;
 }
 
 .exercise-name {
   font-family: 'Chakra Petch', sans-serif;
-  font-size: 1.08rem;
+  font-size: 1.04rem;
   font-weight: 700;
   text-transform: uppercase;
   color: inherit;
+  line-height: 1.15;
 }
 
 .exercise-cat {
   font-size: 0.77rem;
   font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.exercise-card.selected .exercise-cat {
+  color: var(--brand-primary-ink);
   opacity: 0.82;
 }
 
@@ -449,20 +463,25 @@ textarea {
 .athlete-3d-box {
   position: relative;
   width: 100%;
-  height: 360px;
+  height: 375px;
   border-radius: 18px;
-  background: radial-gradient(circle at 50% 35%, rgba(198, 241, 53, 0.08), transparent 68%), var(--well-bg);
+  background: radial-gradient(circle at 50% 34%, rgba(198, 241, 53, 0.11), transparent 64%),
+    radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.06), transparent 55%),
+    var(--well-bg);
   box-shadow: var(--well-shadow);
+  border: 1px solid var(--module-border);
   overflow: hidden;
   margin-bottom: 1rem;
 }
 
 [data-theme='light'] .athlete-3d-box {
-  background: radial-gradient(circle at 50% 35%, rgba(255, 82, 27, 0.09), transparent 68%), var(--well-bg);
+  background: radial-gradient(circle at 50% 34%, rgba(255, 82, 27, 0.09), transparent 64%),
+    radial-gradient(circle at 50% 92%, rgba(15, 23, 42, 0.07), transparent 55%),
+    #dde6f0;
 }
 
 .athlete-3d-box.compact {
-  height: 300px;
+  height: 315px;
 }
 
 .athlete-3d-canvas {
@@ -472,18 +491,20 @@ textarea {
 
 .athlete-3d-badge {
   position: absolute;
-  top: 12px;
-  left: 12px;
+  top: 10px;
+  left: 10px;
   z-index: 4;
   display: inline-flex;
   align-items: center;
   gap: 0.42rem;
-  padding: 0.3rem 0.68rem;
+  padding: 0.28rem 0.66rem;
   border-radius: 999px;
-  background-color: rgba(13, 15, 18, 0.72);
+  background-color: rgba(13, 16, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
   color: #f8fafc;
   font-family: 'Chakra Petch', sans-serif;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.05em;
   pointer-events: none;
@@ -494,6 +515,29 @@ textarea {
   height: 7px;
   border-radius: 50%;
   background-color: var(--brand-primary);
+  box-shadow: 0 0 8px var(--brand-primary);
+}
+
+.athlete-3d-angles {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  display: inline-flex;
+  gap: 0.22rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  background-color: rgba(13, 16, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+}
+
+.athlete-3d-angles .mini-3d-btn {
+  background: transparent;
+  border: none;
+  padding: 0.22rem 0.5rem;
+  font-size: 0.7rem;
+  border-radius: 7px;
 }
 
 .athlete-3d-controls {
@@ -502,25 +546,34 @@ textarea {
   right: 10px;
   z-index: 4;
   display: flex;
-  gap: 0.4rem;
+  gap: 0.36rem;
 }
 
 .mini-3d-btn {
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 9px;
   padding: 0.34rem 0.62rem;
-  font-size: 0.74rem;
+  font-size: 0.73rem;
   font-weight: 700;
-  background-color: rgba(15, 18, 24, 0.78);
-  color: #f8fafc;
+  background-color: rgba(13, 16, 22, 0.78);
+  backdrop-filter: blur(8px);
+  color: #f1f5f9;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 0.32rem;
+  gap: 0.3rem;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 
 .mini-3d-btn:hover {
-  background-color: rgba(15, 18, 24, 0.95);
+  background-color: rgba(20, 25, 34, 0.96);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+.mini-3d-btn.active {
+  background-color: var(--brand-primary);
+  color: var(--brand-primary-ink);
+  border-color: transparent;
 }
 
 /* Recessed Media / Camera Well */
@@ -881,10 +934,16 @@ textarea {
 html {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
+  scroll-padding-bottom: 6.5rem;
 }
 
 body {
   overflow-x: hidden;
+}
+
+code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .workspace-split > *,
@@ -902,15 +961,17 @@ body {
 
 .athlete-3d-phase {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  left: 10px;
+  bottom: 10px;
   z-index: 4;
-  padding: 0.3rem 0.7rem;
+  padding: 0.3rem 0.68rem;
   border-radius: 9px;
-  background-color: rgba(13, 15, 18, 0.74);
+  background-color: rgba(13, 16, 22, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
   color: var(--brand-primary);
   font-family: 'Chakra Petch', sans-serif;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   pointer-events: none;
@@ -924,10 +985,89 @@ body {
   touch-action: pan-y;
 }
 
+.preview-lift-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.28rem;
+  width: 100%;
+  background-color: var(--well-bg);
+  box-shadow: var(--well-shadow);
+  border-radius: 14px;
+  padding: 0.32rem;
+}
+
+.preview-lift-grid .mode-btn {
+  justify-content: center;
+  padding: 0.44rem 0.25rem;
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.action-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.file-ready-pill {
+  font-size: 0.83rem;
+  color: var(--good-color);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.timer-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.timer-label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.auth-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin-top: 1.25rem;
+}
+
+.auth-pillar {
+  background-color: var(--well-bg);
+  box-shadow: var(--well-shadow);
+  border-radius: 12px;
+  padding: 0.65rem 0.5rem;
+  text-align: center;
+}
+
+.auth-pillar strong {
+  display: block;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.95rem;
+  color: var(--brand-primary);
+}
+
+.auth-pillar span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-top: 0.1rem;
+}
+
 .stage-3d-fallback,
 .stage-skeleton {
   width: 100%;
-  height: 360px;
+  height: 375px;
   border-radius: 18px;
   margin-bottom: 1rem;
   background-color: var(--well-bg);
@@ -961,6 +1101,7 @@ body {
   border-radius: 16px;
   background-color: var(--well-bg);
   box-shadow: var(--well-shadow);
+  width: 100%;
 }
 
 .progress-bar {
@@ -1039,7 +1180,7 @@ body {
   :root,
   [data-theme='dark'],
   [data-theme='light'] {
-    --module-3d-shadow: 0 5px 0 var(--module-edge), 0 14px 24px rgba(0, 0, 0, 0.28),
+    --module-3d-shadow: 0 5px 0 var(--module-edge), 0 14px 24px rgba(0, 0, 0, 0.24),
       inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
@@ -1049,13 +1190,13 @@ body {
 
   .topbar {
     top: 0;
-    padding: calc(env(safe-area-inset-top, 0px) + 0.55rem) 0.75rem 0.4rem;
-    background: linear-gradient(180deg, var(--chassis-bg) 70%, transparent);
+    padding: calc(env(safe-area-inset-top, 0px) + 0.55rem) 0.75rem 0.45rem;
+    background: linear-gradient(180deg, var(--chassis-bg) 72%, transparent);
   }
 
   .topbar-inner {
     flex-wrap: nowrap;
-    padding: 0.5rem 0.7rem;
+    padding: 0.48rem 0.68rem;
     border-radius: 18px;
   }
 
@@ -1087,11 +1228,11 @@ body {
   }
 
   .topbar-actions .btn {
-    padding: 0.5rem 0.65rem;
+    padding: 0.48rem 0.64rem;
     min-height: 40px;
   }
 
-  /* App-style bottom tab bar */
+  /* Native app-style frosted bottom tab dock */
   .nav-tabs {
     position: fixed;
     left: 0.75rem;
@@ -1100,10 +1241,19 @@ body {
     z-index: 70;
     justify-content: space-between;
     gap: 0.3rem;
-    padding: 0.35rem;
+    padding: 0.36rem;
     border-radius: 20px;
-    border: 1px solid var(--module-border);
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), var(--well-shadow);
+    background-color: rgba(13, 16, 22, 0.88);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  [data-theme='light'] .nav-tabs {
+    background-color: rgba(246, 249, 252, 0.92);
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18), inset 0 1px 0 #ffffff;
   }
 
   .nav-tab {
@@ -1111,13 +1261,13 @@ body {
     flex-direction: column;
     justify-content: center;
     gap: 0.18rem;
-    padding: 0.5rem 0.2rem;
+    padding: 0.48rem 0.2rem;
     font-size: 0.7rem;
     border-radius: 15px;
   }
 
   .main-container {
-    padding: 0.9rem 0.75rem calc(env(safe-area-inset-bottom, 0px) + 6.2rem);
+    padding: 0.85rem 0.75rem calc(env(safe-area-inset-bottom, 0px) + 6.5rem);
   }
 
   .section-header {
@@ -1145,24 +1295,33 @@ body {
     font-size: 0.8rem;
   }
 
+  .preview-lift-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .preview-lift-grid .mode-btn {
+    padding: 0.48rem 0.3rem;
+    font-size: 0.78rem;
+  }
+
   .exercise-grid {
     display: flex;
     overflow-x: auto;
-    gap: 0.7rem;
-    margin: 0 -0.75rem 1.1rem;
-    padding: 0.3rem 0.75rem 0.9rem;
+    gap: 0.68rem;
+    margin: 0 -0.75rem 1.05rem;
+    padding: 0.35rem 0.75rem 0.95rem;
     scroll-snap-type: x proximity;
     scroll-padding: 0 0.75rem;
   }
 
   .exercise-card {
-    flex: 0 0 136px;
+    flex: 0 0 138px;
     scroll-snap-align: start;
     padding: 0.8rem 0.85rem 0.9rem;
   }
 
   .exercise-name {
-    font-size: 0.98rem;
+    font-size: 0.95rem;
   }
 
   .surface-card {
@@ -1174,17 +1333,30 @@ body {
     gap: 1.1rem;
   }
 
+  .action-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .action-bar .btn {
+    width: 100%;
+  }
+
+  .mobile-full-cta {
+    width: 100%;
+  }
+
   .athlete-3d-box {
-    height: 290px;
+    height: 310px;
   }
 
   .athlete-3d-box.compact {
-    height: 250px;
+    height: 270px;
   }
 
   .stage-3d-fallback,
   .stage-skeleton {
-    height: 290px;
+    height: 310px;
   }
 
   .media-stage {
@@ -1201,7 +1373,7 @@ body {
   }
 
   .kpi-tile {
-    padding: 0.7rem 0.35rem;
+    padding: 0.72rem 0.35rem;
     border-radius: 14px;
   }
 
@@ -1242,7 +1414,7 @@ body {
     padding: 1.2rem;
   }
 
-  /* Sign-in: action first, 3D showcase second */
+  /* Sign-in: instant action first, 3D showcase second */
   .auth-wrapper {
     padding: 0.8rem;
     place-items: start center;
@@ -1262,16 +1434,46 @@ body {
   }
 }
 
+@media (max-width: 520px) {
+  .athlete-3d-badge {
+    font-size: 0.62rem;
+    padding: 0.22rem 0.48rem;
+    max-width: 54%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .athlete-3d-angles .mini-3d-btn {
+    padding: 0.2rem 0.42rem;
+    font-size: 0.64rem;
+  }
+
+  .athlete-3d-phase {
+    font-size: 0.64rem;
+    padding: 0.24rem 0.5rem;
+  }
+
+  .mini-3d-btn {
+    padding: 0.28rem 0.48rem;
+    font-size: 0.68rem;
+  }
+
+  .hide-xs {
+    display: none !important;
+  }
+}
+
 @media (max-width: 420px) {
   .exercise-card {
-    flex-basis: 124px;
+    flex-basis: 126px;
   }
 
   .section-header h1 {
-    font-size: 1.25rem;
+    font-size: 1.26rem;
   }
 
   .topbar-actions .btn-icon {
-    padding: 0.5rem 0.6rem;
+    padding: 0.48rem 0.58rem;
   }
 }
