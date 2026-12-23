@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import React, { lazy, Suspense } from 'react';
 
 // Three.js is large, so the 3D stage is loaded on demand. The rest of the app
 // (login, forms, buttons) shows up immediately while the athlete streams in.

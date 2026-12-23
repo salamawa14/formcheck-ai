@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 // Shows what the server is doing while a check runs. The steps advance on a
 // timer because the API returns a single response, so this only conveys
