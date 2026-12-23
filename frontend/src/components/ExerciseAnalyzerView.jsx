@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
@@ -20,59 +20,55 @@ import {
   pickRecorderMimeType,
   requestCameraStream,
 } from '../camera';
+import Athlete3DStage from './Athlete3DStage';
 import MobileCameraUnlockCard from './MobileCameraUnlockCard';
 
-function AngleTimelineChart({ timeline, primaryLabel }) {
-  if (!timeline || timeline.length < 3) return null;
-  const values = timeline.map((pt) => pt.primary);
-  const minVal = Math.min(...values, 40);
-  const maxVal = Math.max(...values, 180);
-  const span = Math.max(maxVal - minVal, 10);
+function deriveFaultZones(telemetry) {
+  if (!telemetry) return [];
+  const zones = new Set();
+  const texts = [
+    ...(telemetry.top_issues || []),
+    ...(telemetry.plain_issues || []),
+    telemetry.plain_cue || '',
+    telemetry.cue || '',
+    ...(telemetry.reps || []).flatMap((r) => [
+      ...(r.plain_issues || []),
+      ...(r.issues || []),
+      r.plain_feedback || '',
+    ]),
+  ]
+    .join(' ')
+    .toLowerCase();
 
-  const width = 560;
-  const height = 115;
-  const pad = 14;
+  if (!texts || (!telemetry.incorrect_reps && telemetry.status !== 'bad' && telemetry.status !== 'warn')) {
+    return [];
+  }
 
-  const points = timeline
-    .map((pt, idx) => {
-      const x = pad + (idx / Math.max(timeline.length - 1, 1)) * (width - pad * 2);
-      const y = height - pad - ((pt.primary - minVal) / span) * (height - pad * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
+  if (/(knee|squat|lunge|lower|depth|parallel|valgus|caved)/.test(texts)) {
+    zones.add('leftKnee');
+    zones.add('rightKnee');
+  }
+  if (/(hip|hinge|sag|pike|pelvi|butt|waist)/.test(texts)) {
+    zones.add('pelvis');
+    zones.add('leftHip');
+    zones.add('rightHip');
+  }
+  if (/(chest|back|arch|lean|spine|body still|swing|trunk|torso|upright)/.test(texts)) {
+    zones.add('spine');
+  }
+  if (/(elbow|curl|bend your arms|lockout|straighten your arms)/.test(texts)) {
+    zones.add('leftElbow');
+    zones.add('rightElbow');
+  }
+  if (/(shoulder|overhead|press|arms all the way)/.test(texts)) {
+    zones.add('leftShoulder');
+    zones.add('rightShoulder');
+  }
 
-  return (
-    <div>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          fontSize: '0.78rem',
-          color: 'var(--text-muted)',
-          marginTop: '0.85rem',
-        }}
-      >
-        <span>{primaryLabel} Trajectory (RTMPose)</span>
-        <span>
-          Range: {Math.round(minVal)}° – {Math.round(maxVal)}°
-        </span>
-      </div>
-      <svg viewBox={`0 0 ${width} ${height}`} className="angle-chart-svg" preserveAspectRatio="none">
-        <line
-          x1={pad}
-          y1={height / 2}
-          x2={width - pad}
-          y2={height / 2}
-          stroke="rgba(148,163,184,0.2)"
-          strokeDasharray="4 4"
-        />
-        <polyline fill="none" stroke="var(--accent-primary)" strokeWidth="2.6" points={points} />
-      </svg>
-    </div>
-  );
+  return Array.from(zones);
 }
 
-export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
+export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSessionSaved }) {
   const [selectedId, setSelectedId] = useState('squat');
   const [inputMode, setInputMode] = useState('video'); // video | live
   const [facingMode, setFacingMode] = useState(() =>
@@ -86,7 +82,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
   const [showMobileUnlockGuide, setShowMobileUnlockGuide] = useState(false);
   const [result, setResult] = useState(null);
 
-  // In-App Webcam / Camera Video Recorder state (for "Record with Camera" button)
+  // In-App Webcam / Camera Video Recorder state
   const [recorderOpen, setRecorderOpen] = useState(false);
   const [isRecordingClip, setIsRecordingClip] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
@@ -173,7 +169,6 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
     setError('');
     setShowMobileUnlockGuide(false);
 
-    // On mobile plain HTTP where WebRTC is unavailable, invoke phone OS native camera recorder
     if (!canUseWebRtcCamera() || typeof MediaRecorder === 'undefined') {
       if (isLikelyMobileDevice() && nativeMobileVideoInputRef.current) {
         nativeMobileVideoInputRef.current.click();
@@ -436,14 +431,16 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
   }
 
   const activeTelemetry = liveActive ? liveSnapshot : result;
+  const detectedFaultZones = useMemo(() => deriveFaultZones(activeTelemetry), [activeTelemetry]);
+  const activeCueText = activeTelemetry?.plain_cue || activeTelemetry?.cue || '';
 
   return (
     <div>
       <div className="section-header">
         <div>
-          <h1>AI Exercise Form Analyzer</h1>
+          <h1>3D Workout Form Coach</h1>
           <p className="section-sub">
-            Select one of the 6 supported lifts below — powered by RTMPose ONNX joint tracking &amp; Gemini Coaching.
+            Pick an exercise below, record or upload your set, and get clear instant tips you can apply on your next rep.
           </p>
         </div>
 
@@ -476,9 +473,9 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
         </div>
       </div>
 
-      {/* 6 Exercise Cards */}
+      {/* 6 Numbered 3D Hardware Keycaps */}
       <div className="exercise-grid">
-        {exercises.map((ex) => (
+        {exercises.map((ex, idx) => (
           <button
             key={ex.id}
             id={`exercise-select-${ex.id}`}
@@ -486,11 +483,9 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
             className={`exercise-card ${selectedId === ex.id ? 'selected' : ''}`}
             onClick={() => handleSelectExercise(ex.id)}
           >
-            <span className="exercise-cat">{ex.category}</span>
+            <span className="exercise-index">{String(idx + 1).padStart(2, '0')}</span>
             <span className="exercise-name">{ex.name}</span>
-            <span className="exercise-metrics-tag">
-              Tracks: {ex.primary_metric_label} &amp; {ex.secondary_metric_label}
-            </span>
+            <span className="exercise-cat">{ex.category}</span>
           </button>
         ))}
       </div>
@@ -526,9 +521,9 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
             }}
           >
             <div>
-              <h2 style={{ fontSize: '1.15rem' }}>{selectedExercise?.name}</h2>
-              <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
-                Camera Setup: {selectedExercise?.camera_guide}
+              <h2 style={{ fontSize: '1.22rem', textTransform: 'uppercase' }}>{selectedExercise?.name}</h2>
+              <span style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Best Camera Angle: {selectedExercise?.camera_guide}
               </span>
             </div>
 
@@ -593,11 +588,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                           >
                             <CircleDot size={16} /> Start Recording
                           </button>
-                          <button
-                            type="button"
-                            className="btn btn-secondary"
-                            onClick={flipCameraLens}
-                          >
+                          <button type="button" className="btn btn-secondary" onClick={flipCameraLens}>
                             <RefreshCw size={15} /> Switch Camera
                           </button>
                           <button type="button" className="btn btn-secondary btn-icon" onClick={cancelRecorder}>
@@ -609,10 +600,10 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                           <span
                             className="sport-num"
                             style={{
-                              color: '#ef4444',
+                              color: '#ff4d1c',
                               fontWeight: 700,
                               padding: '0.35rem 0.75rem',
-                              background: 'rgba(239,68,68,0.16)',
+                              background: 'rgba(255, 77, 28, 0.16)',
                               borderRadius: 8,
                             }}
                           >
@@ -635,14 +626,14 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                   <video key={videoPreviewUrl} src={videoPreviewUrl} controls playsInline />
                 ) : (
                   <div className="upload-dropzone">
-                    <Upload size={34} style={{ color: 'var(--accent-primary)', marginBottom: '0.6rem' }} />
-                    <h3>Upload or Record Workout Clip</h3>
-                    <p style={{ fontSize: '0.86rem', maxWidth: 430, margin: '0 auto 1.15rem' }}>
-                      Upload a saved workout video or record a live clip directly from your laptop webcam or phone camera.
+                    <Upload size={36} style={{ color: 'var(--brand-primary)', marginBottom: '0.6rem' }} />
+                    <h3>Upload or Record Your Set</h3>
+                    <p style={{ fontSize: '0.88rem', maxWidth: 420, margin: '0 auto 1.15rem' }}>
+                      Pick a video from your device or record right here with your laptop or phone camera.
                     </p>
                     <div style={{ display: 'flex', justifyContent: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
                       <label htmlFor="workout-video-input" className="btn btn-primary" style={{ cursor: 'pointer' }}>
-                        <Upload size={16} /> Choose Video File
+                        <Upload size={16} /> Choose Video
                       </label>
                       <input
                         id="workout-video-input"
@@ -682,17 +673,17 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                     className="btn btn-secondary"
                     onClick={clearSelectedVideo}
                   >
-                    {result?.annotated_video_url ? 'Analyze Another Set' : 'Change Clip'}
+                    {result?.annotated_video_url ? 'Check Another Set' : 'Change Video'}
                   </button>
                 ) : (
-                  <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                    Full body visible from head to ankles
+                  <span style={{ fontSize: '0.83rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    Tip: Keep your full body in frame from head to feet
                   </span>
                 )}
 
                 {videoFile && !result?.annotated_video_url && (
-                  <span style={{ fontSize: '0.82rem', color: 'var(--accent-primary)', fontWeight: 600 }}>
-                    Clip ready: {videoFile.name}
+                  <span style={{ fontSize: '0.83rem', color: 'var(--good-color)', fontWeight: 700 }}>
+                    Ready: {videoFile.name}
                   </span>
                 )}
 
@@ -702,7 +693,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                   className="btn btn-primary"
                   disabled={analyzing || !videoFile || recorderOpen}
                 >
-                  {analyzing ? 'Analyzing with RTMPose...' : 'Analyze Exercise Form'}
+                  {analyzing ? 'Checking Your Reps...' : 'Check My Form'}
                 </button>
               </div>
             </form>
@@ -717,13 +708,13 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                 />
                 <canvas ref={canvasRef} style={{ display: 'none' }} />
                 {liveActive && liveAnnotatedSrc ? (
-                  <img src={liveAnnotatedSrc} alt="Live RTMPose Overlay" />
+                  <img src={liveAnnotatedSrc} alt="Live Form Coach Overlay" />
                 ) : !liveActive ? (
                   <div className="upload-dropzone">
-                    <Camera size={34} style={{ color: 'var(--accent-primary)', marginBottom: '0.5rem' }} />
-                    <h3>Live Camera Form Coach</h3>
-                    <p style={{ fontSize: '0.86rem', maxWidth: 420, margin: '0 auto 0.9rem' }}>
-                      Press &ldquo;Start Live Session&rdquo; to stream frames over local Wi-Fi through RTMPose for real-time rep counting and form cues.
+                    <Camera size={36} style={{ color: 'var(--brand-primary)', marginBottom: '0.5rem' }} />
+                    <h3>Live Camera Coach</h3>
+                    <p style={{ fontSize: '0.88rem', maxWidth: 410, margin: '0 auto 0.9rem' }}>
+                      Step back so your whole body fits in frame, then press &ldquo;Start Live Session&rdquo; for real-time rep counting and simple voice-ready tips.
                     </p>
                   </div>
                 ) : null}
@@ -742,126 +733,157 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
               }}
             />
           )}
-
-          {result?.timeline && (
-            <AngleTimelineChart
-              timeline={result.timeline}
-              primaryLabel={selectedExercise?.primary_metric_label || 'Joint Angle'}
-            />
-          )}
         </div>
 
-        {/* Right: Real-Time Telemetry, Rep Breakdown & Gemini Coach */}
+        {/* Right: Interactive 3D Athlete Guide + Simple Everyday Scoreboard & Coaching */}
         <div className="surface-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
-            <h2 style={{ fontSize: '1.15rem' }}>Biomechanics Telemetry</h2>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: '0.85rem',
+              gap: '0.6rem',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div>
+              <h2 style={{ fontSize: '1.18rem', textTransform: 'uppercase' }}>3D Form &amp; Rep Coach</h2>
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
+                {detectedFaultZones.length > 0
+                  ? 'Red glowing joints show what to fix on your next set'
+                  : 'Highlighted joints show what to control during this exercise'}
+              </span>
+            </div>
+
             {result?.record_id && (
               <button
                 id="export-workout-pdf-btn"
                 type="button"
                 className="btn btn-secondary"
+                title="Download full biomechanical angles & 4-pillar scientific analysis"
                 onClick={() => downloadPdfReport('workout', result.record_id)}
               >
-                <Download size={15} /> PDF Report
+                <Download size={15} /> Scientific PDF Report
               </button>
             )}
           </div>
 
+          {/* Interactive 3D WebGL Athlete Mannequin */}
+          <Athlete3DStage
+            mode="exercise"
+            exerciseId={selectedId}
+            theme={theme}
+            faultZones={detectedFaultZones}
+            compact={Boolean(result || liveActive || recorderOpen || videoPreviewUrl)}
+          />
+
+          {/* 3 Clean Scoreboard KPI Tiles */}
           <div className="kpi-row">
             <div className="kpi-tile">
-              <div className="kpi-label">Correct Reps</div>
+              <div className="kpi-label">Good Reps</div>
               <div className="kpi-value text-good">{activeTelemetry?.correct_reps ?? 0}</div>
             </div>
             <div className="kpi-tile">
-              <div className="kpi-label">Incorrect</div>
+              <div className="kpi-label">Needs Fix</div>
               <div className="kpi-value text-bad">{activeTelemetry?.incorrect_reps ?? 0}</div>
             </div>
             <div className="kpi-tile">
               <div className="kpi-label">Form Score</div>
               <div className="kpi-value">{activeTelemetry ? `${activeTelemetry.form_score}%` : '—'}</div>
             </div>
-            <div className="kpi-tile">
-              <div className="kpi-label">{selectedExercise?.primary_metric_label || 'Angle'}</div>
-              <div className="kpi-value">
-                {activeTelemetry?.primary_angle != null ? `${activeTelemetry.primary_angle}°` : '—'}
-              </div>
-            </div>
           </div>
 
-          {activeTelemetry?.cue && (
-            <div className={`cue-banner ${activeTelemetry.status || 'good'}`}>
-              <span>{activeTelemetry.cue}</span>
-              {activeTelemetry.secondary_metric != null && (
-                <span style={{ fontSize: '0.8rem', opacity: 0.9 }}>
-                  {selectedExercise?.secondary_metric_label}: {activeTelemetry.secondary_metric}°
-                </span>
-              )}
+          {activeCueText && (
+            <div className={`cue-banner ${activeTelemetry?.status || 'good'}`}>
+              <span>{activeCueText}</span>
             </div>
           )}
 
-          {/* Target Biomechanical Checkpoints */}
-          <div style={{ marginBottom: '1rem' }}>
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-              Target Biomechanical Checkpoints
+          {/* Everyday Rep-by-Rep Cards (No scientific degree columns on screen) */}
+          {activeTelemetry?.reps?.length > 0 ? (
+            <div style={{ marginBottom: '1rem' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <span>Your Reps</span>
+                {result?.record_id && (
+                  <span style={{ fontWeight: 600, textTransform: 'none' }}>
+                    Exact joint angles saved in Scientific PDF
+                  </span>
+                )}
+              </div>
+              <div className="rep-feed">
+                {activeTelemetry.reps.map((r) => {
+                  const note =
+                    r.plain_feedback ||
+                    (r.plain_issues && r.plain_issues[0]) ||
+                    (r.correct ? 'Great rep — smooth and controlled!' : 'Focus on full range and steady posture');
+                  return (
+                    <div key={r.rep_number} className="rep-item">
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+                        <span className="sport-num" style={{ fontWeight: 700, fontSize: '1rem' }}>
+                          #{r.rep_number}
+                        </span>
+                        <span style={{ fontSize: '0.88rem', fontWeight: 600 }}>{note}</span>
+                      </div>
+                      <span
+                        className={`status-tag ${
+                          r.correct ? 'good' : (r.rep_score ?? 0) >= 62 ? 'warn' : 'bad'
+                        }`}
+                      >
+                        {r.correct ? `Good · ${r.rep_score ?? 100}%` : `Fix · ${r.rep_score ?? 0}%`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-            <ul className="checkpoint-list">
-              {selectedExercise?.key_checkpoints?.map((cp, idx) => (
-                <li key={idx}>
-                  <CheckCircle2 size={16} style={{ color: 'var(--accent-primary)', flexShrink: 0, marginTop: 2 }} />
-                  <span>{cp}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Per-Rep Table */}
-          {activeTelemetry?.reps?.length > 0 && (
-            <div>
-              <div style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                Rep-by-Rep Breakdown
+          ) : (
+            <div style={{ marginBottom: '0.4rem' }}>
+              <div
+                style={{
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                How to Do It Right
               </div>
-              <div className="rep-table-wrap">
-                <table className="rep-table">
-                  <thead>
-                    <tr>
-                      <th>Rep</th>
-                      <th>Status</th>
-                      <th>Angle Range</th>
-                      <th>Coaching Note</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {activeTelemetry.reps.map((r) => (
-                      <tr key={r.rep_number}>
-                        <td className="sport-num">#{r.rep_number}</td>
-                        <td>
-                          <span
-                            className={`status-tag ${
-                              r.correct ? 'good' : (r.rep_score ?? 0) >= 62 ? 'warn' : 'bad'
-                            }`}
-                          >
-                            {r.rep_score != null ? `${r.rep_score}%` : r.correct ? 'Clean' : 'Fix'}
-                          </span>
-                        </td>
-                        <td>
-                          {r.min_primary_angle}° – {r.max_primary_angle}°
-                        </td>
-                        <td>{r.issues?.length ? r.issues[0] : 'Clean tempo & alignment'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="checkpoint-list">
+                {selectedExercise?.key_checkpoints?.map((cp, idx) => (
+                  <li key={idx}>
+                    <CheckCircle2 size={16} style={{ color: 'var(--good-color)', flexShrink: 0 }} />
+                    <span>{cp}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 
-          {/* Gemini AI Coach Summary & Q&A */}
+          {/* Friendly Personal Trainer Summary & Q&A */}
           {result?.ai_coaching && (
             <div className="coach-box">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
-                <strong style={{ fontSize: '0.92rem' }}>AI Biomechanics Coach</strong>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: '0.45rem',
+                }}
+              >
+                <strong style={{ fontSize: '0.94rem' }}>Personal Trainer Tips</strong>
                 <span className="status-tag good">
-                  {result.ai_coaching.source === 'gemini' ? 'Gemini AI' : 'RTMPose Coach'}
+                  {result.ai_coaching.source === 'gemini' ? 'Gemini Coach' : 'Smart Coach'}
                 </span>
               </div>
               <div className="coach-text">{result.ai_coaching.text}</div>
@@ -872,12 +894,12 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                   style={{
                     marginTop: '0.75rem',
                     paddingTop: '0.75rem',
-                    borderTop: '1px solid var(--border-subtle)',
-                    fontSize: '0.87rem',
+                    borderTop: '1px solid var(--module-border)',
+                    fontSize: '0.88rem',
                   }}
                 >
-                  <div style={{ fontWeight: 600, color: 'var(--accent-primary)', marginBottom: '0.25rem' }}>
-                    Q: {item.q}
+                  <div style={{ fontWeight: 700, color: 'var(--brand-primary)', marginBottom: '0.22rem' }}>
+                    You: {item.q}
                   </div>
                   <div className="coach-text">{item.a}</div>
                 </div>
@@ -888,7 +910,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                   id="ask-workout-coach-input"
                   className="input-field"
                   type="text"
-                  placeholder="Ask Coach about your reps or mobility fixes..."
+                  placeholder="Ask your coach how to improve this exercise..."
                   value={question}
                   onChange={(e) => setQuestion(e.target.value)}
                 />
@@ -897,7 +919,7 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                   type="submit"
                   className="btn btn-primary btn-icon"
                   disabled={askingCoach}
-                  title="Send question to AI Coach"
+                  title="Ask Coach"
                 >
                   {askingCoach ? <MessageSquare size={16} /> : <Send size={16} />}
                 </button>
