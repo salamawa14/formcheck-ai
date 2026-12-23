@@ -20,7 +20,8 @@ import {
   pickRecorderMimeType,
   requestCameraStream,
 } from '../camera';
-import Athlete3DStage from './Athlete3DStage';
+import Athlete3DStage from './LazyAthleteStage';
+import AnalysisProgress from './AnalysisProgress';
 import MobileCameraUnlockCard from './MobileCameraUnlockCard';
 
 function deriveFaultZones(telemetry) {
@@ -695,6 +696,12 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
                 >
                   {analyzing ? 'Checking Your Reps...' : 'Check My Form'}
                 </button>
+                {analyzing && (
+                  <AnalysisProgress
+                    title="Checking your workout"
+                    steps={['Finding your body in the video', 'Counting your reps', 'Grading your form', 'Writing your tips']}
+                  />
+                )}
               </div>
             </form>
           ) : (
