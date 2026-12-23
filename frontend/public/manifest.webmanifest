@@ -1,0 +1,13 @@
+{
+  "name": "FormCheck 3D",
+  "short_name": "FormCheck",
+  "description": "Workout form coach and posture check with a 3D athlete guide.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0f12",
+  "theme_color": "#0d0f12",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
