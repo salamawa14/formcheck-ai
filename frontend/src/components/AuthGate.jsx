@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Activity, CheckCircle2, Moon, Sun, Zap } from 'lucide-react';
 import { apiRequest, setStoredToken } from '../api';
-import Athlete3DStage from './Athlete3DStage';
+import Athlete3DStage from './LazyAthleteStage';
 
 const PREVIEW_LIFTS = [
   { id: 'squat', label: 'Squat' },
   { id: 'pushup', label: 'Push-Up' },
   { id: 'deadlift', label: 'Deadlift' },
+  { id: 'lunge', label: 'Lunge' },
+  { id: 'bicep_curl', label: 'Curl' },
   { id: 'shoulder_press', label: 'Press' },
 ];
 
