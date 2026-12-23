@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Activity, CheckCircle2, Moon, Sun, Zap } from 'lucide-react';
 import { apiRequest, setStoredToken } from '../api';
-import Athlete3DStage from './LazyAthleteStage';
+import ExerciseDemoStage from './ExerciseDemoStage';
 
 const PREVIEW_LIFTS = [
   { id: 'squat', label: 'Squat' },
@@ -59,7 +59,7 @@ export default function AuthGate({ onAuthenticated, theme, onToggleTheme }) {
   return (
     <div className="auth-wrapper">
       <div className="auth-split">
-        {/* Left: Interactive 3D Athlete Showcase */}
+        {/* Left: 3D Tactile Showcase with Real Human Exercise Demos */}
         <div className="auth-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
@@ -87,10 +87,10 @@ export default function AuthGate({ onAuthenticated, theme, onToggleTheme }) {
               Fix Your Reps in Plain English.
             </h1>
             <p style={{ margin: '0 0 1rem', fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
-              Rotate the 3D athlete below, record or upload your set, and get clear tips anyone can follow — plus full scientific PDF reports when you want the numbers.
+              Watch real form demos below, record or upload your set, and get clear tips anyone can follow — plus full scientific PDF reports when you want the numbers.
             </p>
 
-            <Athlete3DStage mode="exercise" exerciseId={previewLift} theme={theme} compact />
+            <ExerciseDemoStage mode="exercise" exerciseId={previewLift} compact />
 
             <div className="preview-lift-grid" role="group" aria-label="Preview exercise">
               {PREVIEW_LIFTS.map((item) => (
@@ -258,8 +258,8 @@ export default function AuthGate({ onAuthenticated, theme, onToggleTheme }) {
               <span>Strict Rep Grading</span>
             </div>
             <div className="auth-pillar">
-              <strong>3D Guide</strong>
-              <span>360° &amp; Slow-Mo</span>
+              <strong>Real Video</strong>
+              <span>0.5x Slow-Mo Demos</span>
             </div>
             <div className="auth-pillar">
               <strong>PDF Lab</strong>
