@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Activity, CheckCircle2, Moon, Sun, Zap } from 'lucide-react';
 import { apiRequest, setStoredToken } from '../api';
-import Athlete3DStage from './Athlete3DStage';
+import Athlete3DStage from './LazyAthleteStage';
 
 const PREVIEW_LIFTS = [
   { id: 'squat', label: 'Squat' },
   { id: 'pushup', label: 'Push-Up' },
   { id: 'deadlift', label: 'Deadlift' },
+  { id: 'lunge', label: 'Lunge' },
+  { id: 'bicep_curl', label: 'Curl' },
   { id: 'shoulder_press', label: 'Press' },
 ];
 
@@ -90,13 +92,12 @@ export default function AuthGate({ onAuthenticated, theme, onToggleTheme }) {
 
             <Athlete3DStage mode="exercise" exerciseId={previewLift} theme={theme} compact />
 
-            <div className="mode-switch" style={{ width: '100%', justifyContent: 'space-between' }}>
+            <div className="preview-lift-grid" role="group" aria-label="Preview exercise">
               {PREVIEW_LIFTS.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   className={`mode-btn ${previewLift === item.id ? 'active' : ''}`}
-                  style={{ flex: 1, justifyContent: 'center', padding: '0.42rem 0.5rem', fontSize: '0.78rem' }}
                   onClick={() => setPreviewLift(item.id)}
                 >
                   {item.label}
@@ -118,31 +119,41 @@ export default function AuthGate({ onAuthenticated, theme, onToggleTheme }) {
         </div>
 
         {/* Right: Tactile 3D Sign-In / Instant Start Console */}
-        <div className="auth-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <button
-            id="quick-demo-login-btn"
-            type="button"
-            className="btn btn-primary"
-            style={{ width: '100%', padding: '0.88rem 1.2rem', fontSize: '0.98rem' }}
-            disabled={loading}
-            onClick={handleQuickDemo}
-          >
-            <Zap size={18} /> Start Instant Workout (1-Click)
-          </button>
+        <div className="auth-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ marginBottom: '1.15rem' }}>
+              <h2 style={{ fontSize: '1.38rem', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
+                {mode === 'register' ? 'Create Your Profile' : 'Start Training'}
+              </h2>
+              <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                Jump straight in with 1 click, or sign in to keep your workout history and PDF reports synced.
+              </p>
+            </div>
 
-          <div
-            style={{
-              margin: '1.15rem 0 0.95rem',
-              textAlign: 'center',
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              color: 'var(--text-muted)',
-            }}
-          >
-            Or use your personal account
-          </div>
+            <button
+              id="quick-demo-login-btn"
+              type="button"
+              className="btn btn-primary"
+              style={{ width: '100%', padding: '0.88rem 1.2rem', fontSize: '0.98rem' }}
+              disabled={loading}
+              onClick={handleQuickDemo}
+            >
+              <Zap size={18} /> Start Instant Workout (1-Click)
+            </button>
+
+            <div
+              style={{
+                margin: '1.15rem 0 0.95rem',
+                textAlign: 'center',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: 'var(--text-muted)',
+              }}
+            >
+              Or use your personal account
+            </div>
 
           <div className="mode-switch" style={{ width: '100%' }}>
             <button
@@ -239,6 +250,22 @@ export default function AuthGate({ onAuthenticated, theme, onToggleTheme }) {
           </form>
 
           {error && <div className="error-banner">{error}</div>}
+          </div>
+
+          <div className="auth-pillars">
+            <div className="auth-pillar">
+              <strong>6 Lifts</strong>
+              <span>Strict Rep Grading</span>
+            </div>
+            <div className="auth-pillar">
+              <strong>3D Guide</strong>
+              <span>360° &amp; Slow-Mo</span>
+            </div>
+            <div className="auth-pillar">
+              <strong>PDF Lab</strong>
+              <span>Clinical Angles</span>
+            </div>
+          </div>
         </div>
       </div>
     </div>

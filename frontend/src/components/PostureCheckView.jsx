@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, Download, Send, Timer, Upload, X } from 'lucide-react';
 import { apiRequest, downloadPdfReport, mediaUrl } from '../api';
 import { canUseWebRtcCamera, isLikelyMobileDevice, requestCameraStream } from '../camera';
-import Athlete3DStage from './Athlete3DStage';
+import Athlete3DStage from './LazyAthleteStage';
+import AnalysisProgress from './AnalysisProgress';
 import MobileCameraUnlockCard from './MobileCameraUnlockCard';
 
 const VIEW_SLOTS = [
@@ -214,9 +215,9 @@ export default function PostureCheckView({ theme = 'dark', onSessionSaved }) {
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-          <Timer size={16} style={{ color: 'var(--text-muted)' }} />
-          <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Photo Timer:</span>
+        <div className="timer-row">
+          <Timer size={16} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+          <span className="timer-label">Photo Timer:</span>
           <div className="mode-switch">
             {[0, 3, 5].map((sec) => (
               <button
@@ -332,7 +333,7 @@ export default function PostureCheckView({ theme = 'dark', onSessionSaved }) {
         <button
           id="run-posture-scan-btn"
           type="button"
-          className="btn btn-primary"
+          className="btn btn-primary mobile-full-cta"
           style={{ padding: '0.84rem 2.2rem', fontSize: '1rem' }}
           disabled={loading || !files.front || !files.side}
           onClick={handleRunPostureCheck}
@@ -340,6 +341,14 @@ export default function PostureCheckView({ theme = 'dark', onSessionSaved }) {
           {loading ? 'Checking Your Posture...' : 'Check My Posture'}
         </button>
       </div>
+
+      {loading && (
+        <AnalysisProgress
+          title="Checking your posture"
+          steps={['Finding your body in each photo', 'Measuring your alignment', 'Comparing both sides', 'Writing your tips']}
+          stepMs={2000}
+        />
+      )}
 
       {error && (
         <div className="error-banner" style={{ marginBottom: '0.9rem' }}>
