@@ -508,16 +508,31 @@ def run_multiview_posture_check(
         reverse=True,
     )
 
-    # Compute 0-100 posture score based on severity deductions
-    penalty = 0
-    for f in findings_list:
-        if f["severity"] == "mild":
-            penalty += 6
-        elif f["severity"] == "moderate":
-            penalty += 12
-        elif f["severity"] == "elevated":
-            penalty += 18
-    posture_score = max(42, 100 - penalty)
+    # Compute continuous 0-100 posture score directly from excess degrees above anatomical thresholds
+    thresholds_and_weights = {
+        "head_tilt_deg": (2.8, 1.35),
+        "shoulder_tilt_deg": (2.5, 1.55),
+        "pelvic_obliquity_deg": (2.5, 1.55),
+        "knee_deviation_deg": (5.5, 1.05),
+        "forward_head_deg": (10.0, 0.95),
+        "rounded_shoulders_deg": (11.0, 0.85),
+        "pelvic_tilt_proxy_deg": (7.5, 0.95),
+        "body_sway_deg": (4.5, 0.85),
+    }
+    peak_by_group: Dict[str, float] = {}
+    for m in all_metrics:
+        m_key = m["key"]
+        for suffix in thresholds_and_weights:
+            if m_key.endswith(suffix):
+                peak_by_group[suffix] = max(peak_by_group.get(suffix, 0.0), float(m["value"]))
+
+    continuous_penalty = 0.0
+    for suffix, measured_val in peak_by_group.items():
+        normal_limit, weight = thresholds_and_weights[suffix]
+        if measured_val > normal_limit:
+            continuous_penalty += min(22.0, (measured_val - normal_limit) * weight)
+
+    posture_score = max(15, min(100, int(round(100.0 - continuous_penalty))))
 
     # Build targeted corrective exercise routine
     exercises: List[Dict[str, str]] = []

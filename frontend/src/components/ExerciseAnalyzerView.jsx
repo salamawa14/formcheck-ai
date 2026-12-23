@@ -835,8 +835,12 @@ export default function ExerciseAnalyzerView({ exercises, onSessionSaved }) {
                       <tr key={r.rep_number}>
                         <td className="sport-num">#{r.rep_number}</td>
                         <td>
-                          <span className={`status-tag ${r.correct ? 'good' : 'bad'}`}>
-                            {r.correct ? 'Clean' : 'Fix'}
+                          <span
+                            className={`status-tag ${
+                              r.correct ? 'good' : (r.rep_score ?? 0) >= 62 ? 'warn' : 'bad'
+                            }`}
+                          >
+                            {r.rep_score != null ? `${r.rep_score}%` : r.correct ? 'Clean' : 'Fix'}
                           </span>
                         </td>
                         <td>
