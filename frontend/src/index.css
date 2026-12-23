@@ -35,25 +35,25 @@
   --text-secondary: #a8b3c2;
   --text-muted: #6f7c8e;
 
-  --module-3d-shadow: 0 8px 0 var(--module-edge), 0 22px 38px rgba(0, 0, 0, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --module-3d-shadow: 0 9px 0 var(--module-edge), 0 24px 44px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 [data-theme='light'] {
-  --chassis-bg: #dfe6ee;
-  --chassis-accent-glow: radial-gradient(circle at 15% 0%, rgba(255, 82, 27, 0.08), transparent 45%),
+  --chassis-bg: #dce4ee;
+  --chassis-accent-glow: radial-gradient(circle at 15% 0%, rgba(255, 82, 27, 0.09), transparent 45%),
     radial-gradient(circle at 85% 10%, rgba(21, 153, 71, 0.07), transparent 42%);
 
   --module-bg: #f6f9fc;
   --module-top: #ffffff;
-  --module-edge: #b9c5d3;
-  --module-border: rgba(255, 255, 255, 0.92);
+  --module-edge: #b4c1d0;
+  --module-border: rgba(255, 255, 255, 0.94);
 
-  --well-bg: #d5dee8;
-  --well-shadow: inset 0 4px 9px rgba(15, 23, 42, 0.14), inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+  --well-bg: #d3dde8;
+  --well-shadow: inset 0 4px 10px rgba(15, 23, 42, 0.15), inset 0 -1px 0 rgba(255, 255, 255, 0.92);
 
   --key-bg: #ffffff;
-  --key-edge: #b6c3d1;
+  --key-edge: #b2c0cf;
   --key-hover: #fdfefe;
 
   --brand-primary: #ff521b;
@@ -73,7 +73,7 @@
   --text-secondary: #465568;
   --text-muted: #68778a;
 
-  --module-3d-shadow: 0 8px 0 var(--module-edge), 0 20px 32px rgba(15, 23, 42, 0.12),
+  --module-3d-shadow: 0 9px 0 var(--module-edge), 0 22px 36px rgba(15, 23, 42, 0.14),
     inset 0 2px 0 #ffffff;
 }
 
@@ -83,17 +83,32 @@
   box-sizing: border-box;
 }
 
-html,
+html {
+  margin: 0;
+  padding: 0;
+  background-color: var(--chassis-bg);
+}
+
 body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
   background-color: var(--chassis-bg);
-  background-image: var(--chassis-accent-glow);
+  background-image: var(--chassis-accent-glow),
+    linear-gradient(rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+  background-repeat: no-repeat, no-repeat, repeat, repeat;
   color: var(--text-primary);
   font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+[data-theme='light'] body {
+  background-image: var(--chassis-accent-glow),
+    linear-gradient(rgba(15, 23, 42, 0.036) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.036) 1px, transparent 1px);
 }
 
 h1,
@@ -459,34 +474,181 @@ textarea {
   transform: translateY(-1px);
 }
 
-/* 3D Athlete WebGL Stage Box */
-.athlete-3d-box {
+/* 3D Tactile Hardware Monitor Chassis (Real-Human Video Demos & Posture Blueprint) */
+.demo-3d-chassis {
   position: relative;
   width: 100%;
-  height: 375px;
-  border-radius: 18px;
-  background: radial-gradient(circle at 50% 34%, rgba(198, 241, 53, 0.11), transparent 64%),
-    radial-gradient(circle at 50% 90%, rgba(56, 189, 248, 0.06), transparent 55%),
-    var(--well-bg);
-  box-shadow: var(--well-shadow);
+  border-radius: 22px;
+  padding: 0.52rem;
+  background: linear-gradient(155deg, var(--key-hover), var(--key-bg) 60%, var(--module-bg));
   border: 1px solid var(--module-border);
+  box-shadow: 0 7px 0 var(--key-edge), 0 18px 34px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  margin-bottom: 1.1rem;
+  transform-style: preserve-3d;
+  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.2s ease;
+  will-change: transform;
+}
+
+[data-theme='light'] .demo-3d-chassis {
+  box-shadow: 0 7px 0 var(--key-edge), 0 16px 28px rgba(15, 23, 42, 0.14),
+    inset 0 2px 0 #ffffff;
+}
+
+.demo-3d-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 21px;
+  pointer-events: none;
+  z-index: 5;
+  transition: opacity 0.2s ease;
+}
+
+.demo-3d-screen {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  min-height: 230px;
+  max-height: 360px;
+  border-radius: 16px;
+  background-color: #090b0f;
+  box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.82);
   overflow: hidden;
-  margin-bottom: 1rem;
 }
 
-[data-theme='light'] .athlete-3d-box {
-  background: radial-gradient(circle at 50% 34%, rgba(255, 82, 27, 0.09), transparent 64%),
-    radial-gradient(circle at 50% 92%, rgba(15, 23, 42, 0.07), transparent 55%),
-    #dde6f0;
+.demo-3d-chassis.compact .demo-3d-screen {
+  max-height: 295px;
 }
 
-.athlete-3d-box.compact {
-  height: 315px;
+.demo-3d-screen::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 44%;
+  background: linear-gradient(180deg, transparent, rgba(8, 10, 14, 0.82));
+  pointer-events: none;
+  z-index: 2;
 }
 
-.athlete-3d-canvas {
+.demo-3d-video {
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.demo-zone-badges {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem;
+  max-width: 56%;
+  pointer-events: none;
+}
+
+.demo-zone-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.24rem 0.56rem;
+  border-radius: 999px;
+  background-color: rgba(13, 16, 22, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  color: #e2e8f0;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.demo-zone-chip.fault {
+  background-color: rgba(255, 59, 29, 0.9);
+  border-color: rgba(255, 190, 175, 0.45);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(255, 59, 29, 0.55);
+}
+
+/* 3D Posture Alignment Blueprint Card */
+.posture-blueprint-chassis {
+  padding: 0.95rem 1rem 1rem;
+}
+
+.demo-3d-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.athlete-3d-badge.static-badge {
+  position: static;
+}
+
+.posture-map-grid {
+  display: grid;
+  grid-template-columns: 148px 1fr;
+  gap: 0.85rem;
+  align-items: center;
+}
+
+.posture-silhouette-well {
+  background-color: var(--well-bg);
+  box-shadow: var(--well-shadow);
+  border-radius: 15px;
+  padding: 0.5rem;
+  display: grid;
+  place-items: center;
+}
+
+.posture-silhouette-svg {
+  width: 100%;
+  max-width: 132px;
+  height: auto;
+  display: block;
+}
+
+.posture-zone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.46rem;
+}
+
+.posture-zone-pill {
+  background-color: var(--well-bg);
+  box-shadow: var(--well-shadow);
+  border: 1px solid var(--module-border);
+  border-radius: 12px;
+  padding: 0.48rem 0.72rem;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.posture-zone-pill.flagged {
+  border-color: rgba(255, 77, 28, 0.5);
+  background-color: var(--bad-soft);
+}
+
+.posture-zone-name {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+
+.posture-zone-status {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  font-weight: 600;
 }
 
 .athlete-3d-badge {
@@ -516,28 +678,6 @@ textarea {
   border-radius: 50%;
   background-color: var(--brand-primary);
   box-shadow: 0 0 8px var(--brand-primary);
-}
-
-.athlete-3d-angles {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 4;
-  display: inline-flex;
-  gap: 0.22rem;
-  padding: 0.2rem;
-  border-radius: 10px;
-  background-color: rgba(13, 16, 22, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(8px);
-}
-
-.athlete-3d-angles .mini-3d-btn {
-  background: transparent;
-  border: none;
-  padding: 0.22rem 0.5rem;
-  font-size: 0.7rem;
-  border-radius: 7px;
 }
 
 .athlete-3d-controls {
@@ -1444,17 +1584,22 @@ code {
     width: 100%;
   }
 
-  .athlete-3d-box {
-    height: 310px;
+  .demo-3d-chassis {
+    padding: 0.42rem;
+    border-radius: 18px;
   }
 
-  .athlete-3d-box.compact {
-    height: 270px;
+  .demo-3d-screen {
+    min-height: 200px;
+    border-radius: 13px;
   }
 
-  .stage-3d-fallback,
-  .stage-skeleton {
-    height: 310px;
+  .posture-map-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .posture-silhouette-svg {
+    max-width: 112px;
   }
 
   .media-stage {
@@ -1526,7 +1671,7 @@ code {
     padding: 1.2rem;
   }
 
-  /* Sign-in: instant action first, 3D showcase second */
+  /* Sign-in: instant action first, showcase second */
   .auth-wrapper {
     padding: 0.8rem;
     place-items: start center;
@@ -1546,6 +1691,23 @@ code {
   }
 }
 
+.demo-3d-chin {
+  padding: 0.52rem 0.45rem 0.16rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.demo-3d-cue {
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
 @media (max-width: 520px) {
   .athlete-3d-badge {
     font-size: 0.62rem;
@@ -1556,14 +1718,13 @@ code {
     white-space: nowrap;
   }
 
-  .athlete-3d-angles .mini-3d-btn {
-    padding: 0.2rem 0.42rem;
-    font-size: 0.64rem;
+  .demo-zone-chip {
+    font-size: 0.6rem;
+    padding: 0.18rem 0.42rem;
   }
 
-  .athlete-3d-phase {
-    font-size: 0.64rem;
-    padding: 0.24rem 0.5rem;
+  .demo-3d-cue {
+    font-size: 0.69rem;
   }
 
   .mini-3d-btn {
