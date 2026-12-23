@@ -24,6 +24,43 @@ def _clean_md(text: str) -> str:
     return cleaned.replace("\n", "<br/>")
 
 
+def _build_plain_summary_box(title: str, bullets: List[str], styles) -> Table:
+    box_title = ParagraphStyle(
+        "PlainBoxTitle",
+        parent=styles["Heading3"],
+        fontSize=11,
+        textColor=colors.HexColor("#0F172A"),
+        spaceAfter=4,
+    )
+    box_body = ParagraphStyle(
+        "PlainBoxBody",
+        parent=styles["Normal"],
+        fontSize=9.6,
+        leading=13.5,
+        textColor=colors.HexColor("#1E293B"),
+    )
+    rows: List[List[Any]] = [[Paragraph(f"<b>{title}</b>", box_title)]]
+    for b in bullets:
+        rows.append([Paragraph(f"&bull; {_clean_md(b)}", box_body)])
+    box = Table(rows, colWidths=[17.2 * cm])
+    box.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F0FDF4")),
+                ("LINEBEFORE", (0, 0), (0, -1), 3.2, colors.HexColor("#0D9488")),
+                ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#99F6E4")),
+                ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+                ("TOPPADDING", (0, 0), (-1, 0), 7),
+                ("BOTTOMPADDING", (0, -1), (-1, -1), 7),
+                ("TOPPADDING", (0, 1), (-1, -1), 2),
+                ("BOTTOMPADDING", (0, 0), (-1, -2), 2),
+            ]
+        )
+    )
+    return box
+
+
 def build_workout_pdf(
     athlete_name: str,
     created_at: datetime,
@@ -77,16 +114,16 @@ def build_workout_pdf(
     full_title = payload.get("full_exercise_name") or ex_meta.get("full_name") or payload.get("exercise_name", "Exercise")
 
     story: List[Any] = [
-        Paragraph(f"FormCheck AI — Biomechanical &amp; Kinematic Report: {full_title}", title_style),
+        Paragraph(f"FormCheck AI — Workout Form Report: {full_title}", title_style),
         Paragraph(
-            f"Subject: <b>{athlete_name}</b> &nbsp;|&nbsp; Timestamp: {created_at.strftime('%Y-%m-%d %H:%M UTC')} "
-            f"&nbsp;|&nbsp; Pose Engine: <b>RTMPose-m (MMPose ONNX Runtime + One-Euro Filter)</b>",
+            f"Athlete: <b>{athlete_name}</b> &nbsp;|&nbsp; Timestamp: {created_at.strftime('%Y-%m-%d %H:%M UTC')} "
+            f"&nbsp;|&nbsp; Engine: <b>RTMPose-m (ONNX + One-Euro Filter)</b>",
             sub_style,
         ),
     ]
 
     summary_rows = [
-        ["Kinematic Form Score", "Total Repetitions", "Valid Repetitions", "Faulted Repetitions"],
+        ["Overall Form Score", "Total Reps", "Good Reps", "Reps to Fix"],
         [
             f"{payload.get('form_score', 0)} / 100",
             str(payload.get("total_reps", 0)),
@@ -114,9 +151,33 @@ def build_workout_pdf(
     story.append(tbl)
     story.append(Spacer(1, 10))
 
+    # Plain-English Quick Action Plan at top of Page 1 for everyday athletes
+    plain_bullets: List[str] = []
+    top_issues = payload.get("top_issues") or []
+    for item in top_issues[:3]:
+        if isinstance(item, dict):
+            msg = item.get("plain_issue") or item.get("issue")
+        else:
+            msg = str(item)
+        if msg:
+            plain_bullets.append(f"What to fix: {msg}")
+    if not plain_bullets:
+        if payload.get("total_reps", 0) == 0:
+            plain_bullets.append("No full rep was detected — step back slightly so your whole body fits in frame and move through the full range.")
+        else:
+            plain_bullets.append("Great control! Every counted rep hit solid depth, alignment, and steady tempo.")
+    simple_tips = ex_meta.get("key_checkpoints") or []
+    if simple_tips:
+        plain_bullets.append(f"Next-set focus: {simple_tips[0]}")
+    if len(simple_tips) > 1:
+        plain_bullets.append(f"Form cue: {simple_tips[1]}")
+
+    story.append(_build_plain_summary_box("Quick Plain-English Action Plan (Start Here)", plain_bullets, styles))
+    story.append(Spacer(1, 10))
+
     clinical_cps = ex_meta.get("clinical_checkpoints", [])
     if clinical_cps:
-        story.append(Paragraph("Biomechanical Reference Criteria (4-Pillar Model)", h2_style))
+        story.append(Paragraph("Scientific Biomechanical Criteria (4-Pillar Model)", h2_style))
         for cp in clinical_cps:
             story.append(Paragraph(f"&bull; {cp}", body_style))
         story.append(Spacer(1, 10))
@@ -244,6 +305,23 @@ def build_posture_pdf(
         img_tbl.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER")]))
         story.append(img_tbl)
         story.append(Spacer(1, 10))
+
+    # Plain-English Summary Box for everyday users before scientific measurements
+    plain_posture_bullets: List[str] = []
+    findings = payload.get("findings", [])
+    exercises = payload.get("corrective_exercises", [])
+    if not findings:
+        plain_posture_bullets.append("Great news — your head, shoulders, and hips look nicely balanced from every angle.")
+    else:
+        for f in findings[:3]:
+            p_title = f.get("plain_title") or f.get("title") or "Alignment note"
+            p_expl = f.get("plain_explanation") or f.get("explanation") or ""
+            plain_posture_bullets.append(f"<b>{p_title}:</b> {p_expl}")
+    if exercises:
+        top_ex = ", ".join(f"{e.get('name')} ({e.get('dosage')})" for e in exercises[:2])
+        plain_posture_bullets.append(f"<b>Start with these daily stretches:</b> {top_ex}")
+    story.append(_build_plain_summary_box("Plain-English Posture Summary (Start Here)", plain_posture_bullets, styles))
+    story.append(Spacer(1, 10))
 
     metrics = payload.get("metrics", [])
     if metrics:
