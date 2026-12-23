@@ -70,16 +70,23 @@ def build_workout_pdf(
         textColor=colors.HexColor("#1E293B"),
     )
 
+    from app.exercise_analyzer import EXERCISE_CATALOG
+
+    ex_id = payload.get("exercise_id", "squat")
+    ex_meta = EXERCISE_CATALOG.get(ex_id, {})
+    full_title = payload.get("full_exercise_name") or ex_meta.get("full_name") or payload.get("exercise_name", "Exercise")
+
     story: List[Any] = [
-        Paragraph(f"FormCheck AI — {payload.get('exercise_name', 'Exercise')} Report", title_style),
+        Paragraph(f"FormCheck AI — Biomechanical &amp; Kinematic Report: {full_title}", title_style),
         Paragraph(
-            f"Athlete: <b>{athlete_name}</b> &nbsp;|&nbsp; Date: {created_at.strftime('%Y-%m-%d %H:%M UTC')} &nbsp;|&nbsp; Engine: RTMPose ONNX",
+            f"Subject: <b>{athlete_name}</b> &nbsp;|&nbsp; Timestamp: {created_at.strftime('%Y-%m-%d %H:%M UTC')} "
+            f"&nbsp;|&nbsp; Pose Engine: <b>RTMPose-m (MMPose ONNX Runtime + One-Euro Filter)</b>",
             sub_style,
         ),
     ]
 
     summary_rows = [
-        ["Form Score", "Total Reps", "Correct Reps", "Incorrect Reps"],
+        ["Kinematic Form Score", "Total Repetitions", "Valid Repetitions", "Faulted Repetitions"],
         [
             f"{payload.get('form_score', 0)} / 100",
             str(payload.get("total_reps", 0)),
@@ -91,7 +98,7 @@ def build_workout_pdf(
     tbl.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#111827")),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
                 ("ALIGN", (0, 0), (-1, -1), "CENTER"),
@@ -105,30 +112,45 @@ def build_workout_pdf(
         )
     )
     story.append(tbl)
-    story.append(Spacer(1, 12))
+    story.append(Spacer(1, 10))
+
+    clinical_cps = ex_meta.get("clinical_checkpoints", [])
+    if clinical_cps:
+        story.append(Paragraph("Biomechanical Reference Criteria (4-Pillar Model)", h2_style))
+        for cp in clinical_cps:
+            story.append(Paragraph(f"&bull; {cp}", body_style))
+        story.append(Spacer(1, 10))
 
     reps = payload.get("reps", [])
     if reps:
-        story.append(Paragraph("Repetition Breakdown", h2_style))
-        rep_rows = [["Rep #", "Verdict", "Peak Range (deg)", "Duration", "Notes / Faults"]]
+        story.append(Paragraph("Per-Repetition Kinematic &amp; Angular Telemetry", h2_style))
+        rep_rows = [["Rep", "Score", "ROM (deg)", "Peak Sec.", "Pillars (R/A/L/T)", "Biomechanical Telemetry / Deviations"]]
         for r in reps[:25]:
+            bd = r.get("score_breakdown") or {}
+            pillar_str = (
+                f"{bd.get('rom', '-')}/40 · {bd.get('alignment', '-')}/35 · "
+                f"{bd.get('lockout', '-')}/12 · {bd.get('tempo', '-')}/13"
+                if bd
+                else "—"
+            )
             rep_rows.append(
                 [
-                    str(r.get("rep_number")),
-                    "CLEAN" if r.get("correct") else "FIX NEEDED",
-                    f"{r.get('min_primary_angle')} - {r.get('max_primary_angle')} deg",
-                    f"{r.get('duration_sec')}s",
-                    Paragraph(", ".join(r.get("issues") or ["Good form"]), body_style),
+                    f"#{r.get('rep_number')}",
+                    f"{r.get('rep_score', 100 if r.get('correct') else 65)}%",
+                    f"{r.get('min_primary_angle')}°–{r.get('max_primary_angle')}°",
+                    f"{r.get('peak_secondary_metric')}° ({r.get('duration_sec')}s)",
+                    pillar_str,
+                    Paragraph("; ".join(r.get("issues") or ["Within normative kinematic thresholds"]), body_style),
                 ]
             )
-        rep_tbl = Table(rep_rows, colWidths=[1.6 * cm, 2.7 * cm, 3.5 * cm, 2.1 * cm, 7.3 * cm])
+        rep_tbl = Table(rep_rows, colWidths=[1.1 * cm, 1.5 * cm, 2.5 * cm, 2.5 * cm, 3.6 * cm, 6.0 * cm])
         rep_tbl.setStyle(
             TableStyle(
                 [
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0D9488")),
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#111827")),
                     ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                     ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 9),
+                    ("FONTSIZE", (0, 0), (-1, -1), 8.2),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
                     ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
                     ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F8FAFC")]),
@@ -139,13 +161,13 @@ def build_workout_pdf(
         story.append(Spacer(1, 12))
 
     if ai_summary:
-        story.append(Paragraph("AI Biomechanics Coach Feedback", h2_style))
+        story.append(Paragraph("Coaching Prescription Summary", h2_style))
         story.append(Paragraph(_clean_md(ai_summary), body_style))
 
     story.append(Spacer(1, 16))
     story.append(
         Paragraph(
-            "<i>Educational & athletic training feedback only — not a medical diagnosis.</i>",
+            "<i>Quantitative biomechanical screening report generated via RTMPose ONNX — for athletic &amp; educational evaluation, not clinical medical diagnosis.</i>",
             sub_style,
         )
     )
@@ -251,13 +273,27 @@ def build_posture_pdf(
         )
         story.append(m_tbl)
 
+    findings = payload.get("findings", [])
+    if findings:
+        story.append(Paragraph("Clinical Postural Deviations Detected", h2_style))
+        for f in findings:
+            story.append(
+                Paragraph(
+                    f"<b>• {f.get('title')}</b> ({f.get('measured')}, {str(f.get('severity', '')).upper()}) — {f.get('explanation')}",
+                    body_style,
+                )
+            )
+            story.append(Spacer(1, 4))
+
     exercises = payload.get("corrective_exercises", [])
     if exercises:
         story.append(Paragraph("Corrective Mobility & Strength Protocol", h2_style))
         for idx, ex in enumerate(exercises, start=1):
+            clinical_label = ex.get("clinical_name") or ex.get("name")
+            target_muscles = f" | <i>Target Anatomy: {ex.get('target')}</i>" if ex.get("target") else ""
             story.append(
                 Paragraph(
-                    f"<b>{idx}. {ex.get('name')}</b> ({ex.get('dosage')}) — <i>Addresses: {ex.get('addresses')}</i><br/>{ex.get('instructions')}",
+                    f"<b>{idx}. {clinical_label}</b> ({ex.get('dosage')}) — <i>Addresses: {ex.get('addresses')}</i>{target_muscles}<br/>{ex.get('instructions')}",
                     body_style,
                 )
             )

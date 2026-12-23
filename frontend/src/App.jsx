@@ -53,7 +53,6 @@ export default function App() {
       const health = await apiRequest('/api/health');
       const localBrowserKey = getStoredGeminiKey();
 
-      // Auto-migrate any key previously saved in laptop localStorage to the shared server DB
       if (canMigrateBrowserKey && localBrowserKey && health.gemini_source !== 'server_db') {
         const saved = await apiRequest('/api/settings/gemini', {
           method: 'POST',
@@ -139,7 +138,6 @@ export default function App() {
       setServerMaskedKey(saved.masked_key || '');
       setShowKeyModal(false);
     } catch {
-      // Fallback to browser storage if offline
       setStoredGeminiKey(geminiDraft.trim());
       setShowKeyModal(false);
     } finally {
@@ -170,7 +168,7 @@ export default function App() {
   if (booting) {
     return (
       <div className="auth-wrapper">
-        <div style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>Loading FormCheck AI Engine...</div>
+        <div style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>Loading FormCheck 3D...</div>
       </div>
     );
   }
@@ -190,8 +188,8 @@ export default function App() {
               <Activity size={20} />
             </div>
             <div>
-              <span className="brand-title">FormCheck AI</span>
-              <span className="brand-sub">RTMPose ONNX · {user.full_name}</span>
+              <span className="brand-title">FormCheck 3D</span>
+              <span className="brand-sub">3D Form Coach · {user.full_name}</span>
             </div>
           </div>
 
@@ -202,7 +200,7 @@ export default function App() {
               className={`nav-tab ${activeTab === 'exercise' ? 'active' : ''}`}
               onClick={() => setActiveTab('exercise')}
             >
-              <Dumbbell size={16} /> Exercise Analyzer
+              <Dumbbell size={16} /> Workout Coach
             </button>
             <button
               id="nav-posture-check"
@@ -221,7 +219,7 @@ export default function App() {
                 refreshHistory();
               }}
             >
-              <History size={16} /> History
+              <History size={16} /> Saved Log
             </button>
           </nav>
 
@@ -231,10 +229,10 @@ export default function App() {
               type="button"
               className="btn btn-secondary"
               onClick={() => setShowKeyModal(true)}
-              title="Configure Shared Gemini API Key"
+              title="Configure Shared Gemini Coach Key"
             >
-              <KeyRound size={15} style={{ color: geminiConnected ? 'var(--accent-primary)' : 'var(--accent-amber)' }} />
-              <span style={{ fontSize: '0.82rem' }}>{geminiConnected ? 'Gemini Ready' : 'Set Gemini Key'}</span>
+              <KeyRound size={15} style={{ color: geminiConnected ? 'var(--good-color)' : 'var(--warn-color)' }} />
+              <span style={{ fontSize: '0.82rem' }}>{geminiConnected ? 'AI Coach Ready' : 'Connect AI Key'}</span>
             </button>
 
             <button
@@ -262,9 +260,9 @@ export default function App() {
 
       <main className="main-container">
         {activeTab === 'exercise' && (
-          <ExerciseAnalyzerView exercises={exercises} onSessionSaved={refreshHistory} />
+          <ExerciseAnalyzerView exercises={exercises} theme={theme} onSessionSaved={refreshHistory} />
         )}
-        {activeTab === 'posture' && <PostureCheckView onSessionSaved={refreshHistory} />}
+        {activeTab === 'posture' && <PostureCheckView theme={theme} onSessionSaved={refreshHistory} />}
         {activeTab === 'history' && (
           <HistoryView historyData={historyData} loading={historyLoading} onRefresh={refreshHistory} />
         )}
@@ -274,17 +272,17 @@ export default function App() {
         <div className="modal-backdrop" onClick={() => setShowKeyModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
-              <h3 style={{ fontSize: '1.15rem' }}>Shared Gemini Multimodal AI Key</h3>
+              <h3 style={{ fontSize: '1.15rem', textTransform: 'uppercase' }}>Shared Gemini AI Coach Key</h3>
               <button type="button" className="btn btn-secondary btn-icon" onClick={() => setShowKeyModal(false)}>
                 <X size={16} />
               </button>
             </div>
-            <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', margin: '0 0 0.85rem' }}>
-              Saved directly on your local FormCheck server — set it once on your laptop or phone and it stays active across <strong>all your devices</strong> automatically.
+            <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)', margin: '0 0 0.85rem' }}>
+              Saved on your local FormCheck server — paste it once on your laptop or phone and it works across <strong>all your devices</strong> automatically.
             </p>
             {serverGeminiActive && serverMaskedKey && (
               <div className="cue-banner good" style={{ marginBottom: '0.85rem', padding: '0.6rem 0.85rem', fontSize: '0.83rem' }}>
-                <span>Active Key on Server: {serverMaskedKey}</span>
+                <span>Active Key: {serverMaskedKey}</span>
                 <span>Synced</span>
               </div>
             )}
@@ -314,7 +312,7 @@ export default function App() {
                   className="btn btn-primary"
                   disabled={savingKey || !geminiDraft.trim()}
                 >
-                  {savingKey ? 'Syncing...' : 'Save Across Devices'}
+                  {savingKey ? 'Saving...' : 'Save Across Devices'}
                 </button>
               </div>
             </form>

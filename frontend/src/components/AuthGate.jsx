@@ -1,13 +1,22 @@
 import React, { useState } from 'react';
-import { Activity, Sun, Moon, Zap } from 'lucide-react';
+import { Activity, CheckCircle2, Moon, Sun, Zap } from 'lucide-react';
 import { apiRequest, setStoredToken } from '../api';
+import Athlete3DStage from './Athlete3DStage';
+
+const PREVIEW_LIFTS = [
+  { id: 'squat', label: 'Squat' },
+  { id: 'pushup', label: 'Push-Up' },
+  { id: 'deadlift', label: 'Deadlift' },
+  { id: 'shoulder_press', label: 'Press' },
+];
 
 export default function AuthGate({ onAuthenticated, theme, onToggleTheme }) {
   const [mode, setMode] = useState('login');
+  const [previewLift, setPreviewLift] = useState('squat');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fitnessGoal, setFitnessGoal] = useState('Strength & Clean Form');
+  const [fitnessGoal, setFitnessGoal] = useState('Clean Workout Form');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -47,29 +56,94 @@ export default function AuthGate({ onAuthenticated, theme, onToggleTheme }) {
 
   return (
     <div className="auth-wrapper">
-      <div className="auth-card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div className="brand">
-            <div className="brand-mark">
-              <Activity size={20} />
+      <div className="auth-split">
+        {/* Left: Interactive 3D Athlete Showcase */}
+        <div className="auth-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+              <div className="brand">
+                <div className="brand-mark">
+                  <Activity size={21} />
+                </div>
+                <div>
+                  <div className="brand-title">FormCheck 3D</div>
+                  <span className="brand-sub">Personal Workout &amp; Posture Coach</span>
+                </div>
+              </div>
+              <button
+                id="auth-theme-toggle"
+                type="button"
+                className="btn btn-secondary btn-icon"
+                onClick={onToggleTheme}
+                title="Switch Dark / Light Theme"
+              >
+                {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+              </button>
             </div>
-            <div>
-              <div className="brand-title">FormCheck AI</div>
-              <span className="brand-sub">RTMPose Biomechanics &amp; Form Coach</span>
+
+            <h1 style={{ fontSize: '1.62rem', textTransform: 'uppercase', lineHeight: 1.2, marginBottom: '0.45rem' }}>
+              Fix Your Reps in Plain English.
+            </h1>
+            <p style={{ margin: '0 0 1rem', fontSize: '0.92rem', color: 'var(--text-secondary)' }}>
+              Rotate the 3D athlete below, record or upload your set, and get clear tips anyone can follow — plus full scientific PDF reports when you want the numbers.
+            </p>
+
+            <Athlete3DStage mode="exercise" exerciseId={previewLift} theme={theme} compact />
+
+            <div className="mode-switch" style={{ width: '100%', justifyContent: 'space-between' }}>
+              {PREVIEW_LIFTS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`mode-btn ${previewLift === item.id ? 'active' : ''}`}
+                  style={{ flex: 1, justifyContent: 'center', padding: '0.42rem 0.5rem', fontSize: '0.78rem' }}
+                  onClick={() => setPreviewLift(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
             </div>
           </div>
-          <button
-            id="auth-theme-toggle"
-            type="button"
-            className="btn btn-secondary btn-icon"
-            onClick={onToggleTheme}
-            title="Switch Dark / Light Theme"
-          >
-            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
+
+          <ul className="checkpoint-list" style={{ marginTop: '1rem' }}>
+            <li>
+              <CheckCircle2 size={16} style={{ color: 'var(--good-color)', flexShrink: 0 }} />
+              <span>6 gym exercises + 3-photo body posture check</span>
+            </li>
+            <li>
+              <CheckCircle2 size={16} style={{ color: 'var(--good-color)', flexShrink: 0 }} />
+              <span>Simple coaching on screen · Scientific angles in PDF</span>
+            </li>
+          </ul>
         </div>
 
-        <div style={{ marginTop: '1.35rem' }}>
+        {/* Right: Tactile 3D Sign-In / Instant Start Console */}
+        <div className="auth-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <button
+            id="quick-demo-login-btn"
+            type="button"
+            className="btn btn-primary"
+            style={{ width: '100%', padding: '0.88rem 1.2rem', fontSize: '0.98rem' }}
+            disabled={loading}
+            onClick={handleQuickDemo}
+          >
+            <Zap size={18} /> Start Instant Workout (1-Click)
+          </button>
+
+          <div
+            style={{
+              margin: '1.15rem 0 0.95rem',
+              textAlign: 'center',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              color: 'var(--text-muted)',
+            }}
+          >
+            Or use your personal account
+          </div>
+
           <div className="mode-switch" style={{ width: '100%' }}>
             <button
               id="tab-sign-in"
@@ -90,97 +164,82 @@ export default function AuthGate({ onAuthenticated, theme, onToggleTheme }) {
               Create Account
             </button>
           </div>
-        </div>
 
-        <form onSubmit={handleSubmit} className="form-stack">
-          {mode === 'register' && (
+          <form onSubmit={handleSubmit} className="form-stack">
+            {mode === 'register' && (
+              <div>
+                <label className="form-label" htmlFor="athlete-name">
+                  Your Name
+                </label>
+                <input
+                  id="athlete-name"
+                  className="input-field"
+                  type="text"
+                  required
+                  placeholder="Alex Rivera"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+              </div>
+            )}
+
             <div>
-              <label className="form-label" htmlFor="athlete-name">
-                Athlete Name
+              <label className="form-label" htmlFor="athlete-email">
+                Email
               </label>
               <input
-                id="athlete-name"
+                id="athlete-email"
                 className="input-field"
-                type="text"
+                type="email"
                 required
-                placeholder="Alex Rivera"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
               />
             </div>
-          )}
 
-          <div>
-            <label className="form-label" htmlFor="athlete-email">
-              Email Address
-            </label>
-            <input
-              id="athlete-email"
-              className="input-field"
-              type="email"
-              required
-              placeholder="athlete@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label className="form-label" htmlFor="athlete-password">
-              Password
-            </label>
-            <input
-              id="athlete-password"
-              className="input-field"
-              type="password"
-              required
-              minLength={6}
-              placeholder="Minimum 6 characters"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-
-          {mode === 'register' && (
             <div>
-              <label className="form-label" htmlFor="athlete-goal">
-                Primary Training Focus
+              <label className="form-label" htmlFor="athlete-password">
+                Password
               </label>
-              <select
-                id="athlete-goal"
+              <input
+                id="athlete-password"
                 className="input-field"
-                value={fitnessGoal}
-                onChange={(e) => setFitnessGoal(e.target.value)}
-              >
-                <option value="Strength & Clean Form">Strength &amp; Clean Form</option>
-                <option value="Hypertrophy & Range of Motion">Hypertrophy &amp; Range of Motion</option>
-                <option value="Injury Prevention & Mobility">Injury Prevention &amp; Mobility</option>
-                <option value="Athletic Conditioning">Athletic Conditioning</option>
-              </select>
+                type="password"
+                required
+                minLength={6}
+                placeholder="At least 6 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </div>
-          )}
 
-          <button id="auth-submit-btn" type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Authenticating...' : mode === 'register' ? 'Create Athlete Account' : 'Sign In'}
-          </button>
-        </form>
+            {mode === 'register' && (
+              <div>
+                <label className="form-label" htmlFor="athlete-goal">
+                  Main Goal
+                </label>
+                <select
+                  id="athlete-goal"
+                  className="input-field"
+                  value={fitnessGoal}
+                  onChange={(e) => setFitnessGoal(e.target.value)}
+                >
+                  <option value="Clean Workout Form">Clean Workout Form</option>
+                  <option value="Build Strength Safely">Build Strength Safely</option>
+                  <option value="Better Daily Posture">Better Daily Posture</option>
+                  <option value="Home Fitness & Mobility">Home Fitness &amp; Mobility</option>
+                </select>
+              </div>
+            )}
 
-        <div style={{ margin: '1rem 0 0.75rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-          or test immediately with saved local history
+            <button id="auth-submit-btn" type="submit" className="btn btn-secondary" disabled={loading}>
+              {loading ? 'Please wait...' : mode === 'register' ? 'Create My Account' : 'Sign In'}
+            </button>
+          </form>
+
+          {error && <div className="error-banner">{error}</div>}
         </div>
-
-        <button
-          id="quick-demo-login-btn"
-          type="button"
-          className="btn btn-secondary"
-          style={{ width: '100%' }}
-          disabled={loading}
-          onClick={handleQuickDemo}
-        >
-          <Zap size={16} /> Instant Demo Athlete Access
-        </button>
-
-        {error && <div className="error-banner">{error}</div>}
       </div>
     </div>
   );

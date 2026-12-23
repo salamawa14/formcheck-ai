@@ -1,31 +1,32 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Download, Send, Timer, Upload, X } from 'lucide-react';
+import { Camera, CheckCircle2, Download, Send, Timer, Upload, X } from 'lucide-react';
 import { apiRequest, downloadPdfReport, mediaUrl } from '../api';
 import { canUseWebRtcCamera, isLikelyMobileDevice, requestCameraStream } from '../camera';
+import Athlete3DStage from './Athlete3DStage';
 import MobileCameraUnlockCard from './MobileCameraUnlockCard';
 
 const VIEW_SLOTS = [
   {
     key: 'front',
-    title: '1. Front View',
+    title: '01 · Front Photo',
     badge: 'Required',
-    hint: 'Stand facing the camera naturally, head to ankles visible.',
+    hint: 'Stand naturally facing the camera with your whole body visible from head to feet.',
   },
   {
     key: 'side',
-    title: '2. Side View',
+    title: '02 · Side Photo',
     badge: 'Required',
-    hint: 'Turn 90° sideways so ear, shoulder, hip, knee, and ankle show clearly.',
+    hint: 'Turn sideways so your ear, shoulder, hip, knee, and ankle show clearly.',
   },
   {
     key: 'back',
-    title: '3. Back View',
+    title: '03 · Back Photo',
     badge: 'Optional (+Accuracy)',
-    hint: 'Optional posterior photo to cross-verify shoulder & pelvic symmetry.',
+    hint: 'Optional photo from behind to double-check shoulder and hip balance.',
   },
 ];
 
-export default function PostureCheckView({ onSessionSaved }) {
+export default function PostureCheckView({ theme = 'dark', onSessionSaved }) {
   const [files, setFiles] = useState({ front: null, side: null, back: null });
   const [previews, setPreviews] = useState({ front: '', side: '', back: '' });
   const [timerSec, setTimerSec] = useState(3);
@@ -84,7 +85,7 @@ export default function PostureCheckView({ onSessionSaved }) {
         return;
       }
       setShowMobileUnlockGuide(true);
-      setError('In-browser self-timer camera requires HTTPS or Chrome secure-origin flag.');
+      setError('In-browser timer camera requires localhost or HTTPS.');
       return;
     }
     try {
@@ -153,7 +154,7 @@ export default function PostureCheckView({ onSessionSaved }) {
 
   async function handleRunPostureCheck() {
     if (!files.front || !files.side) {
-      setError('Both Front View and Side View photos are required.');
+      setError('Please add both a Front Photo and a Side Photo first.');
       return;
     }
     setError('');
@@ -207,15 +208,15 @@ export default function PostureCheckView({ onSessionSaved }) {
     <div>
       <div className="section-header">
         <div>
-          <h1>Body Posture Check</h1>
+          <h1>3D Body Posture Check</h1>
           <p className="section-sub">
-            Supporting static alignment check — capture 2 photos (Front + Side) and an optional 3rd Back photo with no phone-tilt restrictions.
+            Take 2 quick photos (Front + Side) and an optional Back photo — no annoying phone-tilt sensors, just simple stretches to help you stand taller.
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
           <Timer size={16} style={{ color: 'var(--text-muted)' }} />
-          <span style={{ fontSize: '0.84rem', color: 'var(--text-secondary)' }}>Self-Timer:</span>
+          <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Photo Timer:</span>
           <div className="mode-switch">
             {[0, 3, 5].map((sec) => (
               <button
@@ -232,7 +233,7 @@ export default function PostureCheckView({ onSessionSaved }) {
         </div>
       </div>
 
-      {/* 3 Photo Slots */}
+      {/* 3 Tactile Photo Slots */}
       <div className="posture-slots">
         {VIEW_SLOTS.map((slot) => {
           const annotatedUrl = result?.views?.[slot.key]?.annotated_url;
@@ -242,10 +243,10 @@ export default function PostureCheckView({ onSessionSaved }) {
           return (
             <div key={slot.key} className="slot-card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <strong style={{ fontSize: '0.98rem' }}>{slot.title}</strong>
+                <h3 style={{ fontSize: '1.02rem', textTransform: 'uppercase' }}>{slot.title}</h3>
                 <span className={`status-tag ${slot.key === 'back' ? 'warn' : 'good'}`}>{slot.badge}</span>
               </div>
-              <span style={{ fontSize: '0.81rem', color: 'var(--text-secondary)' }}>{slot.hint}</span>
+              <span style={{ fontSize: '0.83rem', color: 'var(--text-secondary)' }}>{slot.hint}</span>
 
               <div className="slot-preview">
                 {isCamHere ? (
@@ -256,8 +257,8 @@ export default function PostureCheckView({ onSessionSaved }) {
                 ) : displayImg ? (
                   <img src={displayImg} alt={`${slot.title} preview`} />
                 ) : (
-                  <span style={{ fontSize: '0.84rem', color: 'var(--text-muted)', padding: '1rem', textAlign: 'center' }}>
-                    No photo selected
+                  <span style={{ fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-muted)', padding: '1rem', textAlign: 'center' }}>
+                    Add photo via Camera or Upload
                   </span>
                 )}
               </div>
@@ -271,7 +272,7 @@ export default function PostureCheckView({ onSessionSaved }) {
                     style={{ flex: 1 }}
                     onClick={() => triggerCapture(slot.key)}
                   >
-                    <Camera size={15} /> {timerSec > 0 ? `Snap (${timerSec}s)` : 'Snap Now'}
+                    <Camera size={15} /> {timerSec > 0 ? `Take Photo (${timerSec}s)` : 'Take Photo'}
                   </button>
                   <button type="button" className="btn btn-secondary btn-icon" onClick={stopCam}>
                     <X size={16} />
@@ -327,140 +328,173 @@ export default function PostureCheckView({ onSessionSaved }) {
         })}
       </div>
 
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.4rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1.5rem' }}>
         <button
           id="run-posture-scan-btn"
           type="button"
           className="btn btn-primary"
-          style={{ padding: '0.78rem 2rem', fontSize: '0.98rem' }}
+          style={{ padding: '0.84rem 2.2rem', fontSize: '1rem' }}
           disabled={loading || !files.front || !files.side}
           onClick={handleRunPostureCheck}
         >
-          {loading ? 'Analyzing Multi-View Alignment...' : 'Run RTMPose Posture Assessment'}
+          {loading ? 'Checking Your Posture...' : 'Check My Posture'}
         </button>
       </div>
 
-      {error && <div className="error-banner" style={{ marginBottom: '0.8rem' }}>{error}</div>}
+      {error && (
+        <div className="error-banner" style={{ marginBottom: '0.9rem' }}>
+          {error}
+        </div>
+      )}
       {showMobileUnlockGuide && (
         <div style={{ marginBottom: '1.25rem' }}>
           <MobileCameraUnlockCard />
         </div>
       )}
 
-      {/* Posture Results & Corrective Exercise Plan */}
+      {/* 3D Posture Mirroring & Plain-English Stretch Plan */}
       {result && (
         <div className="workspace-split">
+          {/* Left: 3D Alignment Model + Simple Findings */}
           <div className="surface-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.7rem' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: '0.95rem',
+                flexWrap: 'wrap',
+                gap: '0.7rem',
+              }}
+            >
               <div>
-                <h2 style={{ fontSize: '1.25rem' }}>
+                <h2 style={{ fontSize: '1.3rem', textTransform: 'uppercase' }}>
                   Posture Score: <span className="text-good">{result.posture_score}/100</span>
                 </h2>
-                <span style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>{result.grade}</span>
+                <span style={{ fontSize: '0.88rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  {result.grade}
+                </span>
               </div>
               {result.record_id && (
                 <button
                   id="export-posture-pdf-btn"
                   type="button"
                   className="btn btn-secondary"
+                  title="Download clinical postural angles & muscle targets in PDF"
                   onClick={() => downloadPdfReport('posture', result.record_id)}
                 >
-                  <Download size={15} /> Export PDF
+                  <Download size={15} /> Scientific PDF Report
                 </button>
               )}
             </div>
 
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '0.55rem' }}>
-              Detected Imbalances
+            {/* Interactive 3D Posture Mirroring Stage */}
+            <Athlete3DStage
+              mode="posture"
+              theme={theme}
+              postureFindings={result.findings || []}
+              compact
+            />
+
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontSize: '0.78rem',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                color: 'var(--text-muted)',
+                marginBottom: '0.6rem',
+              }}
+            >
+              <span>What We Noticed</span>
+              <span style={{ fontWeight: 600, textTransform: 'none' }}>
+                Clinical degrees saved in Scientific PDF
+              </span>
             </div>
 
             {result.findings.length === 0 ? (
-              <div className="cue-banner good">
-                All measured angles sit within balanced athletic thresholds!
+              <div className="cue-banner good" style={{ marginBottom: 0 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <CheckCircle2 size={18} /> Your head, shoulders, and hips look nicely balanced!
+                </span>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                 {result.findings.map((f) => (
                   <div
                     key={f.id}
                     style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 12,
-                      padding: '0.85rem 1rem',
+                      backgroundColor: 'var(--well-bg)',
+                      boxShadow: 'var(--well-shadow)',
+                      borderRadius: 14,
+                      padding: '0.9rem 1.05rem',
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                      <strong>{f.title}</strong>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                      }}
+                    >
+                      <strong style={{ fontSize: '0.96rem' }}>{f.plain_title || f.title}</strong>
                       <span className={`status-tag ${f.severity === 'mild' ? 'warn' : 'bad'}`}>
-                        {f.measured} · {f.severity}
+                        {f.severity === 'mild' ? 'Slight Tilt' : 'Needs Focus'}
                       </span>
                     </div>
-                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
-                      {f.explanation}
+                    <p style={{ margin: '0.35rem 0 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                      {f.plain_explanation || f.explanation}
                     </p>
                   </div>
                 ))}
               </div>
             )}
-
-            <div className="rep-table-wrap">
-              <table className="rep-table">
-                <thead>
-                  <tr>
-                    <th>Measured Landmark Angle</th>
-                    <th>Value</th>
-                    <th>Target</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.metrics.map((m) => (
-                    <tr key={m.key}>
-                      <td>{m.label}</td>
-                      <td className="sport-num">
-                        {m.value} {m.unit}
-                      </td>
-                      <td>{m.normal_range}</td>
-                      <td>
-                        <span
-                          className={`status-tag ${
-                            m.severity === 'normal' ? 'good' : m.severity === 'mild' ? 'warn' : 'bad'
-                          }`}
-                        >
-                          {m.severity}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </div>
 
+          {/* Right: Daily Stretches & Friendly Coach */}
           <div className="surface-card">
-            <h2 style={{ fontSize: '1.18rem', marginBottom: '0.8rem' }}>Recommended Corrective Exercises</h2>
+            <h2 style={{ fontSize: '1.2rem', textTransform: 'uppercase', marginBottom: '0.85rem' }}>
+              Daily Stretches to Fix It
+            </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
               {result.corrective_exercises.map((ex, i) => (
                 <div
                   key={i}
                   style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 12,
-                    padding: '0.9rem 1rem',
+                    backgroundColor: 'var(--well-bg)',
+                    boxShadow: 'var(--well-shadow)',
+                    borderRadius: 14,
+                    padding: '0.95rem 1.05rem',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <strong>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'baseline',
+                      gap: '0.5rem',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <strong style={{ fontSize: '0.96rem' }}>
                       {i + 1}. {ex.name}
                     </strong>
                     <span className="status-tag good">{ex.dosage}</span>
                   </div>
-                  <div style={{ fontSize: '0.77rem', color: 'var(--accent-primary)', marginTop: '0.18rem' }}>
-                    Fixes: {ex.addresses}
+                  <div
+                    style={{
+                      fontSize: '0.8rem',
+                      fontWeight: 700,
+                      color: 'var(--brand-primary)',
+                      marginTop: '0.22rem',
+                    }}
+                  >
+                    Helps with: {ex.addresses}
                   </div>
-                  <p style={{ margin: '0.38rem 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  <p style={{ margin: '0.38rem 0 0', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                     {ex.instructions}
                   </p>
                 </div>
@@ -469,10 +503,17 @@ export default function PostureCheckView({ onSessionSaved }) {
 
             {result.ai_coaching && (
               <div className="coach-box">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem' }}>
-                  <strong style={{ fontSize: '0.92rem' }}>AI Posture &amp; Mobility Coach</strong>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    marginBottom: '0.45rem',
+                  }}
+                >
+                  <strong style={{ fontSize: '0.94rem' }}>Personal Posture Coach</strong>
                   <span className="status-tag good">
-                    {result.ai_coaching.source === 'gemini' ? 'Gemini Multimodal' : 'RTMPose Specialist'}
+                    {result.ai_coaching.source === 'gemini' ? 'Gemini Coach' : 'Smart Coach'}
                   </span>
                 </div>
                 <div className="coach-text">{result.ai_coaching.text}</div>
@@ -483,12 +524,12 @@ export default function PostureCheckView({ onSessionSaved }) {
                     style={{
                       marginTop: '0.75rem',
                       paddingTop: '0.75rem',
-                      borderTop: '1px solid var(--border-subtle)',
-                      fontSize: '0.87rem',
+                      borderTop: '1px solid var(--module-border)',
+                      fontSize: '0.88rem',
                     }}
                   >
-                    <div style={{ fontWeight: 600, color: 'var(--accent-primary)', marginBottom: '0.2rem' }}>
-                      Q: {item.q}
+                    <div style={{ fontWeight: 700, color: 'var(--brand-primary)', marginBottom: '0.22rem' }}>
+                      You: {item.q}
                     </div>
                     <div className="coach-text">{item.a}</div>
                   </div>
@@ -499,11 +540,16 @@ export default function PostureCheckView({ onSessionSaved }) {
                     id="ask-posture-coach-input"
                     className="input-field"
                     type="text"
-                    placeholder="Ask how this affects your squat, bench, or daily routine..."
+                    placeholder="Ask about desk habits, stretches, or workouts..."
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
                   />
-                  <button id="ask-posture-coach-btn" type="submit" className="btn btn-primary btn-icon" disabled={asking}>
+                  <button
+                    id="ask-posture-coach-btn"
+                    type="submit"
+                    className="btn btn-primary btn-icon"
+                    disabled={asking}
+                  >
                     <Send size={16} />
                   </button>
                 </form>

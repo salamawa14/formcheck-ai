@@ -83,10 +83,12 @@ def analyze_coronal_view(
                 {
                     "id": "lateral_head_tilt",
                     "title": "Lateral Neck / Head Tilt",
+                    "plain_title": "Head Tilts Slightly to One Side",
                     "severity": sev,
                     "measured": f"{abs(head_tilt):.1f} deg",
                     "view": view_label,
                     "explanation": "Your head tilts laterally away from horizontal level, often linked to tight upper trapezius or sternocleidomastoid muscles on one side.",
+                    "plain_explanation": "Your head leans slightly to one side — usually from resting on one arm or tight neck muscles.",
                 }
             )
 
@@ -113,10 +115,12 @@ def analyze_coronal_view(
                 {
                     "id": "uneven_shoulders",
                     "title": f"Uneven Shoulders ({lower_side.title()} Side Lower)",
+                    "plain_title": f"{lower_side.title()} Shoulder Sits Slightly Lower",
                     "severity": sev,
                     "measured": f"{abs(sh_tilt):.1f} deg",
                     "view": view_label,
                     "explanation": f"Your {lower_side} shoulder sits noticeably lower than the opposite side, which can create uneven bar path during presses and squats.",
+                    "plain_explanation": f"Your {lower_side} shoulder drops a little lower than the other side — common from carrying bags on one shoulder or desk posture.",
                 }
             )
 
@@ -142,10 +146,12 @@ def analyze_coronal_view(
                 {
                     "id": "lateral_pelvic_tilt",
                     "title": "Lateral Pelvic Tilt (Uneven Hips)",
+                    "plain_title": "Uneven Hip Height",
                     "severity": sev,
                     "measured": f"{abs(hip_tilt):.1f} deg",
                     "view": view_label,
                     "explanation": "One side of the pelvis sits higher than the other, often tied to glute medius asymmetry or unilateral Quadratus Lumborum tightness.",
+                    "plain_explanation": "One side of your hips sits slightly higher when standing — strengthening your side-hip muscles helps balance your stance.",
                 }
             )
 
@@ -182,10 +188,12 @@ def analyze_coronal_view(
                 {
                     "id": "knee_valgus_varus",
                     "title": "Knee Alignment Deviation (Valgus / Varus Tendency)",
+                    "plain_title": "Knees Angle Slightly Inward",
                     "severity": sev,
                     "measured": f"{max_dev:.1f} deg",
                     "view": view_label,
                     "explanation": "Standing lower-limb alignment deviates from neutral hip-to-ankle tracking, increasing knee cave risk under squat or lunge load.",
+                    "plain_explanation": "Your knees drift slightly off a straight line above your ankles — focus on pushing your knees gently outward during leg workouts.",
                 }
             )
 
@@ -266,10 +274,12 @@ def analyze_sagittal_side_view(
                 {
                     "id": "forward_head_posture",
                     "title": "Forward Head Posture (Neck Protraction)",
+                    "plain_title": "Head Leans Slightly Forward",
                     "severity": sev,
                     "measured": f"{fhp_deg:.1f} deg",
                     "view": "side",
                     "explanation": "Your head sits forward of your shoulder plumb line, increasing cervical spine load and upper-neck stiffness.",
+                    "plain_explanation": "Your head sits ahead of your shoulders (very common from phone or laptop screens), making your neck work harder.",
                 }
             )
 
@@ -300,10 +310,12 @@ def analyze_sagittal_side_view(
                 {
                     "id": "rounded_shoulders",
                     "title": "Rounded Shoulders / Thoracic Kyphosis Tendency",
+                    "plain_title": "Rounded Shoulders & Upper Back",
                     "severity": sev,
                     "measured": f"{thoracic_dev:.1f} deg",
                     "view": "side",
                     "explanation": "Upper back and shoulder girdle round forward relative to the torso line, restricting overhead press mobility and upper-back bracing.",
+                    "plain_explanation": "Your shoulders roll slightly forward — opening up your chest and strengthening your upper back will help you stand taller.",
                 }
             )
 
@@ -334,10 +346,12 @@ def analyze_sagittal_side_view(
                 {
                     "id": "sagittal_pelvic_tilt",
                     "title": "Anterior Pelvic Tilt / Hip Flexion Sway",
+                    "plain_title": "Forward Hip Tilt & Lower-Back Arch",
                     "severity": sev,
                     "measured": f"{pelvic_dev:.1f} deg",
                     "view": "side",
                     "explanation": "Your pelvis and hip hinge sit shifted out of neutral vertical stack, commonly caused by tight hip flexors and underactive glutes/abs.",
+                    "plain_explanation": "Your hips tilt forward slightly (often from sitting for long hours), adding extra arch to your lower back.",
                 }
             )
 
@@ -371,88 +385,100 @@ def analyze_sagittal_side_view(
 CORRECTIVE_PROTOCOLS: Dict[str, List[Dict[str, str]]] = {
     "forward_head_posture": [
         {
-            "name": "Deep Cervical Chin Tucks",
-            "dosage": "3 sets x 10 reps (5-sec hold)",
+            "name": "Chin Tucks",
+            "clinical_name": "Deep Cervical Chin Tucks",
+            "dosage": "3 sets × 10 reps (5s hold)",
             "target": "Deep neck flexors & cervical alignment",
-            "instructions": "Sit or stand tall, gently glide your chin straight backward (making a double chin) without tilting your head down. Hold 5 seconds, release slowly.",
+            "instructions": "Stand tall, gently pull your chin straight back (like making a double chin) without looking down. Hold 5 seconds.",
         },
         {
-            "name": "Wall Angels",
-            "dosage": "3 sets x 12 slow reps",
+            "name": "Wall Arm Slides",
+            "clinical_name": "Scapular Wall Angels",
+            "dosage": "3 sets × 12 slow reps",
             "target": "Lower trapezius & thoracic extension",
-            "instructions": "Stand with back, head, and ribs gently against a wall. Slide arms up and down in a 'W' to 'Y' shape while keeping ribs stacked.",
+            "instructions": "Stand with your back against a wall and slowly slide your arms up and down like a snow angel.",
         },
     ],
     "rounded_shoulders": [
         {
-            "name": "Doorway Pectoral Stretch",
-            "dosage": "2 sets x 45 seconds",
+            "name": "Doorway Chest Stretch",
+            "clinical_name": "Doorway Pectoral Stretch",
+            "dosage": "2 × 45 seconds",
             "target": "Pectoralis major & minor",
-            "instructions": "Place forearms on a doorway frame at 90 degrees, step one foot gently through until a mild chest opening stretch is felt.",
+            "instructions": "Place your forearms on a doorframe and step forward gently until you feel a comfortable stretch across your chest.",
         },
         {
-            "name": "Prone Y-T-W Scapular Raises",
-            "dosage": "3 sets x 8 reps each position",
+            "name": "Y-T-W Upper-Back Raises",
+            "clinical_name": "Prone Y-T-W Scapular Raises",
+            "dosage": "3 sets × 8 reps",
             "target": "Mid/lower traps & rear deltoids",
-            "instructions": "Lie chest-down on an incline bench or mat, squeeze shoulder blades down and back while lifting thumbs toward the ceiling.",
+            "instructions": "Lie face-down on a mat or bench and lift your thumbs toward the ceiling while squeezing your shoulder blades together.",
         },
     ],
     "uneven_shoulders": [
         {
-            "name": "Unilateral Upper-Trap Release & Stretch",
-            "dosage": "2 sets x 40 seconds on elevated side",
+            "name": "Gentle Neck & Shoulder Stretch",
+            "clinical_name": "Unilateral Upper-Trap Release & Stretch",
+            "dosage": "2 × 40 seconds",
             "target": "Upper trapezius & levator scapulae",
-            "instructions": "Anchor the hand of the higher shoulder behind your back, gently tilt your ear toward the opposite shoulder.",
+            "instructions": "Put the hand of your higher shoulder behind your back and gently tilt your head toward the other side.",
         },
         {
-            "name": "Single-Arm Suitcase Carry",
-            "dosage": "3 sets x 30 meters per side",
+            "name": "One-Hand Dumbbell Walk",
+            "clinical_name": "Single-Arm Suitcase Carry",
+            "dosage": "3 × 30 seconds each side",
             "target": "Lateral core & scapular depression balance",
-            "instructions": "Walk tall holding a dumbbell on one side while keeping both shoulders level in a mirror.",
+            "instructions": "Hold a weight in one hand and walk tall while keeping both shoulders completely level.",
         },
     ],
     "lateral_head_tilt": [
         {
-            "name": "Side-Bend Neck Mobility & Isometric Balance",
-            "dosage": "2 sets x 30 seconds each side",
+            "name": "Side Neck Stretch",
+            "clinical_name": "Side-Bend Neck Mobility & Isometric Balance",
+            "dosage": "2 × 30 seconds each side",
             "target": "Scalenes & upper cervical symmetry",
-            "instructions": "Gently stretch the tight side of the neck, then perform 5-second light palm-press isometrics on the weaker side.",
+            "instructions": "Slowly tilt your ear toward each shoulder to relax tight side-neck muscles.",
         }
     ],
     "lateral_pelvic_tilt": [
         {
-            "name": "Side-Lying Clamshells / Banded Glute Medius Walks",
-            "dosage": "3 sets x 15 reps per side",
+            "name": "Side-Lying Knee Lifts (Clamshells)",
+            "clinical_name": "Side-Lying Clamshells / Glute Medius Activation",
+            "dosage": "3 sets × 15 reps each side",
             "target": "Gluteus medius & lateral hip stabilizers",
-            "instructions": "Keep pelvis stacked vertically without rolling backward while abducting the top knee against control.",
+            "instructions": "Lie on your side with knees bent, keep feet together, and lift your top knee slowly without rolling your hips back.",
         },
         {
-            "name": "Quadratus Lumborum (QL) Side Reach Stretch",
-            "dosage": "2 sets x 40 seconds on hiked hip side",
+            "name": "Overhead Side Stretch",
+            "clinical_name": "Quadratus Lumborum (QL) Side Reach Stretch",
+            "dosage": "2 × 40 seconds",
             "target": "Quadratus lumborum & lateral trunk",
-            "instructions": "Reach overhead and gently lean away from the higher hip side while breathing deeply into the side ribs.",
+            "instructions": "Reach one arm overhead and lean gently to the opposite side to stretch a tight waist.",
         },
     ],
     "sagittal_pelvic_tilt": [
         {
-            "name": "Half-Kneeling Hip Flexor Stretch with Posterior Tilt",
-            "dosage": "2 sets x 45 seconds per leg",
+            "name": "Kneeling Hip Flexor Stretch",
+            "clinical_name": "Half-Kneeling Hip Flexor Stretch with Posterior Tilt",
+            "dosage": "2 × 45 seconds per leg",
             "target": "Iliopsoas & rectus femoris",
-            "instructions": "In a half-kneeling lunge, squeeze the back glute and tuck your belt buckle slightly upward before shifting forward 2 inches.",
+            "instructions": "Kneel on one knee, squeeze your back glute, and shift slightly forward until you feel a stretch at the front of your hip.",
         },
         {
-            "name": "Supine Dead Bugs",
-            "dosage": "3 sets x 8 controlled reps per side",
+            "name": "Dead Bug Core Exercise",
+            "clinical_name": "Supine Dead Bugs",
+            "dosage": "3 sets × 8 slow reps per side",
             "target": "Anterior core & pelvis-ribcage control",
-            "instructions": "Press lower back gently into the floor while slowly extending opposite arm and leg without letting ribs flare.",
+            "instructions": "Lie on your back, keep your lower back flat on the floor, and slowly lower opposite arm and leg.",
         },
     ],
     "knee_valgus_varus": [
         {
-            "name": "Banded Tempo Goblet Squats",
-            "dosage": "3 sets x 10 reps (3-sec descent)",
+            "name": "Slow Banded Squats",
+            "clinical_name": "Banded Tempo Goblet Squats",
+            "dosage": "3 sets × 10 slow reps",
             "target": "Hip external rotators & knee tracking",
-            "instructions": "Place a light mini-band above knees, press knees actively over mid-foot throughout the squat.",
+            "instructions": "Place a light resistance band above your knees and push your knees gently outward as you squat down.",
         }
     ],
 }
