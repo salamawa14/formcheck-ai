@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional
 import uuid
 
 import cv2
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -23,10 +23,11 @@ from app.auth import (
     get_current_user,
     get_or_create_demo_user,
     hash_password,
+    resolve_user_from_token,
     verify_password,
 )
 from app.config import OUTPUTS_DIR, REPORTS_DIR, UPLOADS_DIR, ensure_storage_dirs, settings
-from app.database import PostureRecord, User, WorkoutRecord, get_db, init_db
+from app.database import PostureRecord, SessionLocal, User, WorkoutRecord, get_db, init_db
 from app.exercise_analyzer import EXERCISE_CATALOG, ExerciseFormSession, analyze_workout_video
 from app.gemini_coach import (
     ask_ai_coach,
@@ -275,33 +276,83 @@ def start_live_exercise_session(req: LiveStartRequest, user: User = Depends(get_
     }
 
 
+def _process_live_frame_payload(entry: Dict[str, Any], frame_base64: str, timestamp: Optional[float]) -> Dict[str, Any]:
+    encoded = frame_base64 or ""
+    if "," in encoded:
+        encoded = encoded.split(",", 1)[1]
+    img_bytes = base64.b64decode(encoded)
+    frame_bgr = decode_image_bytes(img_bytes, max_dim=720)
+
+    detector = RTMPoseDetector.instance()
+    pose = detector.detect(frame_bgr)
+    ts = timestamp if timestamp is not None else (time.time() - entry["started_at"])
+
+    tracker: ExerciseFormSession = entry["tracker"]
+    snap = tracker.step(pose, timestamp=float(ts), canvas=frame_bgr)
+
+    ok, buf = cv2.imencode(".jpg", frame_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 78])
+    if ok:
+        snap["annotated_frame_base64"] = "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+    snap["person_detected"] = pose.person_detected
+    return snap
+
+
 @app.post("/api/exercises/live/frame")
 def process_live_exercise_frame(req: LiveFrameRequest, user: User = Depends(get_current_user)):
     entry = LIVE_SESSIONS.get(req.session_id)
     if not entry or entry["user_id"] != user.id:
         raise HTTPException(status_code=404, detail="Live exercise session not found or expired.")
 
-    encoded = req.frame_base64
-    if "," in encoded:
-        encoded = encoded.split(",", 1)[1]
     try:
-        img_bytes = base64.b64decode(encoded)
-        frame_bgr = decode_image_bytes(img_bytes, max_dim=720)
+        return _process_live_frame_payload(entry, req.frame_base64, req.timestamp)
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Invalid camera frame image data.") from exc
 
-    detector = RTMPoseDetector.instance()
-    pose = detector.detect(frame_bgr)
-    ts = req.timestamp if req.timestamp is not None else (time.time() - entry["started_at"])
 
-    tracker: ExerciseFormSession = entry["tracker"]
-    snap = tracker.step(pose, timestamp=float(ts), canvas=frame_bgr)
+@app.websocket("/api/ws/live")
+async def live_exercise_websocket(websocket: WebSocket, token: str = ""):
+    await websocket.accept()
+    with SessionLocal() as db:
+        user = resolve_user_from_token(token, db)
+    if user is None:
+        await websocket.send_json({"type": "error", "detail": "Authentication required."})
+        await websocket.close(code=4401)
+        return
 
-    ok, buf = cv2.imencode(".jpg", frame_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
-    if ok:
-        snap["annotated_frame_base64"] = "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
-    snap["person_detected"] = pose.person_detected
-    return snap
+    try:
+        while True:
+            msg = await websocket.receive_json()
+            msg_type = msg.get("type")
+            if msg_type == "start":
+                ex_id = msg.get("exercise_id", "squat")
+                if ex_id not in EXERCISE_CATALOG:
+                    await websocket.send_json({"type": "error", "detail": f"Unknown exercise '{ex_id}'."})
+                    continue
+                session_id = uuid.uuid4().hex
+                LIVE_SESSIONS[session_id] = {
+                    "user_id": user.id,
+                    "started_at": time.time(),
+                    "tracker": ExerciseFormSession(ex_id),
+                }
+                await websocket.send_json(
+                    {"type": "started", "session_id": session_id, "exercise": EXERCISE_CATALOG[ex_id]}
+                )
+            elif msg_type == "frame":
+                sid = msg.get("session_id", "")
+                entry = LIVE_SESSIONS.get(sid)
+                if not entry or entry["user_id"] != user.id:
+                    await websocket.send_json({"type": "error", "detail": "Live session expired."})
+                    continue
+                try:
+                    snap = _process_live_frame_payload(entry, msg.get("frame_base64", ""), msg.get("timestamp"))
+                    snap["type"] = "telemetry"
+                    await websocket.send_json(snap)
+                except Exception:
+                    await websocket.send_json({"type": "error", "detail": "Frame decode error."})
+            elif msg_type == "ping":
+                await websocket.send_json({"type": "pong"})
+    except WebSocketDisconnect:
+        return
 
 
 @app.post("/api/exercises/live/finish")
@@ -471,6 +522,61 @@ def get_athlete_history(user: User = Depends(get_current_user), db: Session = De
             for p in postures
         ],
     }
+
+
+@app.delete("/api/history/workout/{record_id}")
+def delete_workout_record(
+    record_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rec = (
+        db.query(WorkoutRecord)
+        .filter(WorkoutRecord.id == record_id, WorkoutRecord.user_id == user.id)
+        .first()
+    )
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Workout session not found.")
+
+    if rec.annotated_video:
+        vid_path = OUTPUTS_DIR / rec.annotated_video
+        if vid_path.exists():
+            vid_path.unlink(missing_ok=True)
+    pdf_path = REPORTS_DIR / f"workout_report_{rec.id}.pdf"
+    if pdf_path.exists():
+        pdf_path.unlink(missing_ok=True)
+
+    db.delete(rec)
+    db.commit()
+    return {"deleted": True, "record_id": record_id}
+
+
+@app.delete("/api/history/posture/{record_id}")
+def delete_posture_record(
+    record_id: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rec = (
+        db.query(PostureRecord)
+        .filter(PostureRecord.id == record_id, PostureRecord.user_id == user.id)
+        .first()
+    )
+    if rec is None:
+        raise HTTPException(status_code=404, detail="Posture check not found.")
+
+    for img_name in (rec.front_image, rec.side_image, rec.back_image):
+        if img_name:
+            img_path = OUTPUTS_DIR / img_name
+            if img_path.exists():
+                img_path.unlink(missing_ok=True)
+    pdf_path = REPORTS_DIR / f"posture_report_{rec.id}.pdf"
+    if pdf_path.exists():
+        pdf_path.unlink(missing_ok=True)
+
+    db.delete(rec)
+    db.commit()
+    return {"deleted": True, "record_id": record_id}
 
 
 @app.get("/api/reports/workout/{record_id}/pdf")

@@ -10,10 +10,13 @@ import {
   RefreshCw,
   Send,
   Square,
+  Timer,
   Upload,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
-import { apiRequest, downloadPdfReport, mediaUrl } from '../api';
+import { apiRequest, buildWebSocketUrl, downloadPdfReport, getStoredToken, mediaUrl } from '../api';
 import {
   canUseWebRtcCamera,
   isLikelyMobileDevice,
@@ -23,6 +26,27 @@ import {
 import Athlete3DStage from './LazyAthleteStage';
 import AnalysisProgress from './AnalysisProgress';
 import MobileCameraUnlockCard from './MobileCameraUnlockCard';
+
+function playCountdownBeep(freq = 660, durationMs = 110) {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durationMs / 1000);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + durationMs / 1000);
+    setTimeout(() => ctx.close().catch(() => {}), durationMs + 60);
+  } catch {
+    // Audio playback optional
+  }
+}
 
 function deriveFaultZones(telemetry) {
   if (!telemetry) return [];
@@ -87,18 +111,28 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
   const [recorderOpen, setRecorderOpen] = useState(false);
   const [isRecordingClip, setIsRecordingClip] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [recDelaySec, setRecDelaySec] = useState(3); // 0 | 3 | 5
+  const [recCountdown, setRecCountdown] = useState(0);
   const recorderVideoRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const recordedChunksRef = useRef([]);
   const recordTimerRef = useRef(null);
+  const recCountdownTimerRef = useRef(null);
 
-  // Live Real-Time Stream state
+  // Live Real-Time Stream + Voice Coach state
   const [liveActive, setLiveActive] = useState(false);
   const [liveSnapshot, setLiveSnapshot] = useState(null);
   const [liveAnnotatedSrc, setLiveAnnotatedSrc] = useState('');
+  const [liveTransport, setLiveTransport] = useState(''); // 'ws' | 'http' | ''
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const voiceEnabledRef = useRef(true);
+  const lastSpokenRepCountRef = useRef(0);
+  const lastSpokenCueRef = useRef({ text: '', at: 0 });
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
+  const wsRef = useRef(null);
+  const wsInFlightRef = useRef(false);
   const sessionIdRef = useRef('');
   const loopActiveRef = useRef(false);
   const startTimeRef = useRef(0);
@@ -112,17 +146,96 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
   const selectedExercise = exercises.find((ex) => ex.id === selectedId) || exercises[0];
 
   useEffect(() => {
+    voiceEnabledRef.current = voiceEnabled;
+    if (!voiceEnabled && typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+  }, [voiceEnabled]);
+
+  useEffect(() => {
     return () => {
       stopAllCameraStreams();
     };
   }, []);
 
+  function speakLiveCoach(text, priority = false) {
+    if (!voiceEnabledRef.current || !text) return;
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const synth = window.speechSynthesis;
+      if (priority) {
+        synth.cancel();
+      } else if (synth.speaking) {
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'en-US';
+      utter.rate = 1.06;
+      utter.pitch = 1.0;
+      synth.speak(utter);
+    } catch {
+      // Speech synthesis optional
+    }
+  }
+
+  function announceLiveTelemetry(snap) {
+    if (!snap || !voiceEnabledRef.current) return;
+    const total = Number(snap.total_reps || 0);
+    if (total > lastSpokenRepCountRef.current) {
+      lastSpokenRepCountRef.current = total;
+      const latestRep = (snap.reps || [])[snap.reps.length - 1];
+      if (latestRep?.correct) {
+        speakLiveCoach(`Rep ${total}, good!`, true);
+      } else {
+        const shortFix =
+          latestRep?.plain_feedback ||
+          (latestRep?.plain_issues && latestRep.plain_issues[0]) ||
+          snap.plain_cue ||
+          'Check your form';
+        speakLiveCoach(`Rep ${total}. ${shortFix}`, true);
+      }
+      lastSpokenCueRef.current = { text: snap.plain_cue || '', at: Date.now() };
+      return;
+    }
+
+    // Periodic non-spammy posture/form correction cue during live movement
+    const cue = (snap.plain_cue || '').trim();
+    const now = Date.now();
+    if (
+      cue &&
+      (snap.status === 'bad' || snap.status === 'warn') &&
+      (cue !== lastSpokenCueRef.current.text || now - lastSpokenCueRef.current.at > 4200) &&
+      now - lastSpokenCueRef.current.at > 2600
+    ) {
+      lastSpokenCueRef.current = { text: cue, at: now };
+      speakLiveCoach(cue, false);
+    }
+  }
+
   function stopAllCameraStreams() {
     loopActiveRef.current = false;
+    wsInFlightRef.current = false;
+    if (recCountdownTimerRef.current) {
+      clearInterval(recCountdownTimerRef.current);
+      recCountdownTimerRef.current = null;
+    }
+    setRecCountdown(0);
     if (recordTimerRef.current) {
       clearInterval(recordTimerRef.current);
       recordTimerRef.current = null;
     }
+    if (wsRef.current) {
+      try {
+        wsRef.current.onclose = null;
+        wsRef.current.onerror = null;
+        wsRef.current.onmessage = null;
+        wsRef.current.close();
+      } catch {
+        // ignore
+      }
+      wsRef.current = null;
+    }
+    setLiveTransport('');
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try {
         mediaRecorderRef.current.stop();
@@ -133,6 +246,9 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+    }
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
     }
     setIsRecordingClip(false);
   }
@@ -208,7 +324,7 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
     }
   }
 
-  function startClipRecording() {
+  function beginMediaRecorderNow() {
     if (!streamRef.current) return;
     recordedChunksRef.current = [];
     const mimeType = pickRecorderMimeType();
@@ -236,6 +352,7 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
         setRecorderOpen(false);
       };
 
+      playCountdownBeep(920, 160);
       recorder.start(250);
       setIsRecordingClip(true);
       setRecordSeconds(0);
@@ -245,6 +362,29 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
     } catch (err) {
       setError(err.message || 'Video recording could not be started.');
     }
+  }
+
+  function startClipRecording() {
+    if (!streamRef.current || isRecordingClip || recCountdown > 0) return;
+    if (recDelaySec <= 0) {
+      beginMediaRecorderNow();
+      return;
+    }
+    let remaining = recDelaySec;
+    setRecCountdown(remaining);
+    playCountdownBeep(620, 95);
+    recCountdownTimerRef.current = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(recCountdownTimerRef.current);
+        recCountdownTimerRef.current = null;
+        setRecCountdown(0);
+        beginMediaRecorderNow();
+      } else {
+        setRecCountdown(remaining);
+        playCountdownBeep(620, 95);
+      }
+    }, 1000);
   }
 
   function stopClipRecording() {
@@ -273,7 +413,7 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
   async function flipCameraLens() {
     const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
     setFacingMode(nextFacing);
-    if (recorderOpen && !isRecordingClip) {
+    if (recorderOpen && !isRecordingClip && recCountdown === 0) {
       await handleOpenVideoRecorder(nextFacing);
     }
   }
@@ -307,7 +447,138 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
     }
   }
 
-  // ------------------- Real-Time Live Camera Mode -------------------
+  // ------------------- Real-Time Live Camera Mode (WebSocket + HTTP Fallback) -------------------
+
+  function captureLiveFrameBase64() {
+    const vid = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!vid || !canvas || vid.readyState < 2 || vid.videoWidth <= 0) return null;
+    const targetW = 460;
+    const scale = targetW / vid.videoWidth;
+    canvas.width = targetW;
+    canvas.height = Math.round(vid.videoHeight * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.66);
+  }
+
+  function applyLiveSnapshot(snap) {
+    setLiveSnapshot(snap);
+    if (snap.annotated_frame_base64) {
+      setLiveAnnotatedSrc(snap.annotated_frame_base64);
+    }
+    announceLiveTelemetry(snap);
+  }
+
+  function sendNextWsFrame() {
+    if (!loopActiveRef.current) return;
+    const ws = wsRef.current;
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      setLiveTransport('http');
+      pumpLiveFrameHttp();
+      return;
+    }
+    if (wsInFlightRef.current) return;
+    const frameB64 = captureLiveFrameBase64();
+    if (!frameB64) {
+      setTimeout(sendNextWsFrame, 60);
+      return;
+    }
+    wsInFlightRef.current = true;
+    const elapsed = performance.now() / 1000 - startTimeRef.current;
+    try {
+      ws.send(
+        JSON.stringify({
+          type: 'frame',
+          session_id: sessionIdRef.current,
+          frame_base64: frameB64,
+          timestamp: elapsed,
+        })
+      );
+    } catch {
+      wsInFlightRef.current = false;
+      setLiveTransport('http');
+      pumpLiveFrameHttp();
+    }
+  }
+
+  function openLiveWebSocket(exerciseId) {
+    return new Promise((resolve, reject) => {
+      if (typeof WebSocket === 'undefined') {
+        reject(new Error('WebSocket unsupported'));
+        return;
+      }
+      const token = getStoredToken();
+      const wsUrl = buildWebSocketUrl(`/api/ws/live?token=${encodeURIComponent(token)}`);
+      const ws = new WebSocket(wsUrl);
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          try {
+            ws.close();
+          } catch {
+            // ignore
+          }
+          reject(new Error('WebSocket handshake timeout'));
+        }
+      }, 2500);
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'start', exercise_id: exerciseId }));
+      };
+
+      ws.onmessage = (evt) => {
+        try {
+          const msg = JSON.parse(evt.data);
+          if (!settled && msg.type === 'started' && msg.session_id) {
+            settled = true;
+            clearTimeout(timer);
+            resolve({ ws, sessionId: msg.session_id });
+            return;
+          }
+          if (msg.type === 'telemetry') {
+            wsInFlightRef.current = false;
+            applyLiveSnapshot(msg);
+            if (loopActiveRef.current) {
+              setTimeout(sendNextWsFrame, 25);
+            }
+          } else if (msg.type === 'error') {
+            wsInFlightRef.current = false;
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              reject(new Error(msg.detail || 'WebSocket error'));
+            }
+          }
+        } catch {
+          wsInFlightRef.current = false;
+        }
+      };
+
+      ws.onerror = () => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error('WebSocket error'));
+        }
+      };
+
+      ws.onclose = () => {
+        wsInFlightRef.current = false;
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          reject(new Error('WebSocket closed'));
+        } else if (loopActiveRef.current) {
+          // Seamless fallback to HTTP if socket disconnects mid-set
+          wsRef.current = null;
+          setLiveTransport('http');
+          pumpLiveFrameHttp();
+        }
+      };
+    });
+  }
 
   async function startLiveTrainer() {
     setError('');
@@ -315,6 +586,8 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
     setResult(null);
     setCoachAnswers([]);
     setLiveAnnotatedSrc('');
+    lastSpokenRepCountRef.current = 0;
+    lastSpokenCueRef.current = { text: '', at: 0 };
     stopAllCameraStreams();
     setRecorderOpen(false);
 
@@ -330,15 +603,30 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
         await videoRef.current.play();
       }
 
-      const startResp = await apiRequest('/api/exercises/live/start', {
-        method: 'POST',
-        body: { exercise_id: selectedId },
-      });
-      sessionIdRef.current = startResp.session_id;
-      startTimeRef.current = performance.now() / 1000;
-      loopActiveRef.current = true;
-      setLiveActive(true);
-      pumpLiveFrame();
+      // Prefer low-latency WebSocket streaming; fall back automatically to HTTP if proxy blocks WS
+      try {
+        const { ws, sessionId } = await openLiveWebSocket(selectedId);
+        wsRef.current = ws;
+        sessionIdRef.current = sessionId;
+        startTimeRef.current = performance.now() / 1000;
+        loopActiveRef.current = true;
+        setLiveTransport('ws');
+        setLiveActive(true);
+        speakLiveCoach(`Starting ${selectedExercise?.name || 'workout'}. Step back so your full body fits in frame.`, true);
+        sendNextWsFrame();
+      } catch {
+        const startResp = await apiRequest('/api/exercises/live/start', {
+          method: 'POST',
+          body: { exercise_id: selectedId },
+        });
+        sessionIdRef.current = startResp.session_id;
+        startTimeRef.current = performance.now() / 1000;
+        loopActiveRef.current = true;
+        setLiveTransport('http');
+        setLiveActive(true);
+        speakLiveCoach(`Starting ${selectedExercise?.name || 'workout'}. Step back so your full body fits in frame.`, true);
+        pumpLiveFrameHttp();
+      }
     } catch (err) {
       stopAllCameraStreams();
       if (err.code === 'PERMISSION_DENIED' || err.code === 'INSECURE_ORIGIN') {
@@ -348,20 +636,11 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
     }
   }
 
-  async function pumpLiveFrame() {
+  async function pumpLiveFrameHttp() {
     if (!loopActiveRef.current || !videoRef.current || !canvasRef.current) return;
-    const vid = videoRef.current;
-    if (vid.readyState >= 2 && vid.videoWidth > 0) {
-      const canvas = canvasRef.current;
-      const targetW = 460;
-      const scale = targetW / vid.videoWidth;
-      canvas.width = targetW;
-      canvas.height = Math.round(vid.videoHeight * scale);
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-      const frameB64 = canvas.toDataURL('image/jpeg', 0.66);
+    const frameB64 = captureLiveFrameBase64();
+    if (frameB64) {
       const elapsed = performance.now() / 1000 - startTimeRef.current;
-
       try {
         const snap = await apiRequest('/api/exercises/live/frame', {
           method: 'POST',
@@ -371,17 +650,14 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
             timestamp: elapsed,
           },
         });
-        setLiveSnapshot(snap);
-        if (snap.annotated_frame_base64) {
-          setLiveAnnotatedSrc(snap.annotated_frame_base64);
-        }
+        applyLiveSnapshot(snap);
       } catch {
         // Ignore transient frame errors while active
       }
     }
 
     if (loopActiveRef.current) {
-      setTimeout(pumpLiveFrame, 70);
+      setTimeout(pumpLiveFrameHttp, 70);
     }
   }
 
@@ -529,7 +805,23 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
             </div>
 
             {inputMode === 'live' && (
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                {liveActive && liveTransport && (
+                  <span className="live-transport-pill">
+                    ● LIVE · {liveTransport === 'ws' ? 'WS' : 'HTTP'}
+                  </span>
+                )}
+                <button
+                  id="voice-coach-toggle-btn"
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setVoiceEnabled((v) => !v)}
+                  title={voiceEnabled ? 'Mute Live Voice Coach' : 'Enable Live Voice Coach'}
+                  aria-label={voiceEnabled ? 'Mute live voice coach' : 'Enable live voice coach'}
+                >
+                  {voiceEnabled ? <Volume2 size={15} style={{ color: 'var(--brand-primary)' }} /> : <VolumeX size={15} />}
+                  <span className="hide-xs">{voiceEnabled ? 'Voice On' : 'Muted'}</span>
+                </button>
                 {!liveActive && (
                   <button
                     id="flip-live-lens-btn"
@@ -568,6 +860,11 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
                 ) : recorderOpen ? (
                   <div style={{ width: '100%', position: 'relative' }}>
                     <video ref={recorderVideoRef} muted playsInline style={{ width: '100%', maxHeight: 480 }} />
+                    {recCountdown > 0 && (
+                      <div className="countdown-overlay" aria-live="assertive">
+                        {recCountdown}
+                      </div>
+                    )}
                     <div
                       style={{
                         display: 'flex',
@@ -581,18 +878,38 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
                     >
                       {!isRecordingClip ? (
                         <>
+                          <div className="mode-switch" style={{ padding: '0.24rem' }} role="group" aria-label="Recording countdown">
+                            {[0, 3, 5].map((sec) => (
+                              <button
+                                key={sec}
+                                type="button"
+                                className={`mode-btn ${recDelaySec === sec ? 'active' : ''}`}
+                                style={{ padding: '0.32rem 0.6rem', fontSize: '0.76rem' }}
+                                disabled={recCountdown > 0}
+                                onClick={() => setRecDelaySec(sec)}
+                              >
+                                <Timer size={12} /> {sec === 0 ? 'Instant' : `${sec}s`}
+                              </button>
+                            ))}
+                          </div>
                           <button
                             id="start-clip-rec-btn"
                             type="button"
                             className="btn btn-danger"
+                            disabled={recCountdown > 0}
                             onClick={startClipRecording}
                           >
-                            <CircleDot size={16} /> Start Recording
+                            <CircleDot size={16} /> {recCountdown > 0 ? `Starting in ${recCountdown}s...` : recDelaySec > 0 ? `Record (${recDelaySec}s)` : 'Start Recording'}
                           </button>
-                          <button type="button" className="btn btn-secondary" onClick={flipCameraLens}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            disabled={recCountdown > 0}
+                            onClick={flipCameraLens}
+                          >
                             <RefreshCw size={15} /> Switch Camera
                           </button>
-                          <button type="button" className="btn btn-secondary btn-icon" onClick={cancelRecorder}>
+                          <button type="button" className="btn btn-secondary btn-icon" onClick={cancelRecorder} aria-label="Close camera">
                             <X size={16} />
                           </button>
                         </>
