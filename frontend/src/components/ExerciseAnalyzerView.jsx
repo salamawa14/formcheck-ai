@@ -657,16 +657,7 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
                 )}
               </div>
 
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginTop: '1rem',
-                  gap: '0.75rem',
-                  flexWrap: 'wrap',
-                }}
-              >
+              <div className="action-bar">
                 {result?.annotated_video_url || videoFile ? (
                   <button
                     id="analyze-another-video-btn"
@@ -683,9 +674,7 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
                 )}
 
                 {videoFile && !result?.annotated_video_url && (
-                  <span style={{ fontSize: '0.83rem', color: 'var(--good-color)', fontWeight: 700 }}>
-                    Ready: {videoFile.name}
-                  </span>
+                  <span className="file-ready-pill">Ready: {videoFile.name}</span>
                 )}
 
                 <button
@@ -696,13 +685,13 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
                 >
                   {analyzing ? 'Checking Your Reps...' : 'Check My Form'}
                 </button>
-                {analyzing && (
-                  <AnalysisProgress
-                    title="Checking your workout"
-                    steps={['Finding your body in the video', 'Counting your reps', 'Grading your form', 'Writing your tips']}
-                  />
-                )}
               </div>
+              {analyzing && (
+                <AnalysisProgress
+                  title="Checking your workout"
+                  steps={['Finding your body in the video', 'Counting your reps', 'Grading your form', 'Writing your tips']}
+                />
+              )}
             </form>
           ) : (
             <div>
