@@ -29,95 +29,211 @@ from app.pose_engine import PoseDetection, RTMPoseDetector
 EXERCISE_CATALOG: Dict[str, Dict[str, Any]] = {
     "squat": {
         "id": "squat",
-        "name": "Bodyweight / Barbell Squat",
-        "category": "Lower Body Compound",
-        "camera_guide": "Side or 45-deg diagonal view recommended (Front view also checks knee valgus & symmetry).",
-        "primary_metric_label": "Knee Angle",
-        "secondary_metric_label": "Trunk Lean",
-        "target_summary": "Hit true parallel (knee <= 98 deg, hip crease at knee height), trunk lean <= 36 deg, aligned with shins, zero knee cave.",
+        "name": "Squat",
+        "full_name": "Bodyweight / Barbell Squat",
+        "category": "Legs & Glutes",
+        "camera_guide": "Stand sideways or slightly angled so your full body is visible.",
+        "primary_metric_label": "Knee Bend",
+        "secondary_metric_label": "Back Angle",
+        "target_summary": "Sit your hips down to knee level while keeping your chest up and knees tracking over your feet.",
         "key_checkpoints": [
-            "True parallel depth (knee <= 98 deg & hip crease descends to knee level)",
-            "Torso control (trunk lean <= 36 deg & trunk-to-shin angle delta <= 22 deg)",
-            "Stable knees (no inward knee valgus cave or excessive forward shoot)",
-            "Full standing hip/knee lockout (>= 158 deg) & controlled >= 1.0s tempo",
+            "Lower your hips all the way to knee height",
+            "Keep your chest proud — avoid folding forward",
+            "Push your knees outward so they don't cave in",
+            "Stand all the way up at a steady, controlled pace",
+        ],
+        "clinical_checkpoints": [
+            "Sagittal knee flexion <= 98 deg with hip crease descending to knee height",
+            "Trunk inclination <= 36 deg and trunk-to-shin angle delta <= 22 deg",
+            "Coronal knee-to-ankle width ratio >= 0.83 (zero dynamic knee valgus)",
+            "Full hip/knee extension >= 158 deg and controlled rep duration >= 0.95s",
         ],
     },
     "pushup": {
         "id": "pushup",
         "name": "Push-Up",
-        "category": "Upper Body Push & Core",
-        "camera_guide": "Side profile view on the floor capturing shoulders, elbows, wrists, hips, and ankles.",
-        "primary_metric_label": "Elbow Angle",
-        "secondary_metric_label": "Plank Alignment",
-        "target_summary": "Horizontal plank line >= 160 deg, lower chest until elbows <= 92 deg, press to full >= 156 deg lockout.",
+        "full_name": "Standard Floor Push-Up",
+        "category": "Chest & Core",
+        "camera_guide": "Place the camera low to your side so your body shows from head to heels.",
+        "primary_metric_label": "Arm Bend",
+        "secondary_metric_label": "Body Line",
+        "target_summary": "Keep a straight body line from shoulders to heels, lower your chest close to the floor, and push all the way up.",
         "key_checkpoints": [
-            "True horizontal/incline plank posture on floor",
-            "Full chest depth at bottom (elbow flexion <= 92 deg)",
-            "Rigid core alignment (shoulder-hip-ankle >= 160 deg — zero hip sag or pike)",
-            "Full elbow lockout at top (>= 156 deg) with controlled tempo",
+            "Get into a straight plank on the floor",
+            "Lower your chest close to the ground",
+            "Keep your hips level — don't let them sag or stick up",
+            "Straighten your arms completely at the top",
+        ],
+        "clinical_checkpoints": [
+            "Horizontal plank vector verified (|dx| >= 0.55 * |dy|)",
+            "Bottom elbow flexion <= 92 deg",
+            "Shoulder-hip-ankle alignment >= 160 deg (no lumbar sag or hip pike)",
+            "Top elbow extension lockout >= 156 deg with rep duration >= 0.95s",
         ],
     },
     "deadlift": {
         "id": "deadlift",
-        "name": "Deadlift / Hip Hinge",
-        "category": "Posterior Chain",
-        "camera_guide": "Side or 45-deg view showing shoulder, hip, knee, and ankle alignment.",
-        "primary_metric_label": "Hip Hinge Angle",
-        "secondary_metric_label": "Trunk Tilt",
-        "target_summary": "Hinge hips to <= 112 deg with vertical shins (knee >= 112 deg), neutral spine, and full >= 164 deg hip lockout.",
+        "name": "Deadlift",
+        "full_name": "Deadlift / Hip Hinge",
+        "category": "Back & Hamstrings",
+        "camera_guide": "Stand sideways so your shoulders, hips, knees, and ankles are clear.",
+        "primary_metric_label": "Hip Bend",
+        "secondary_metric_label": "Back Lean",
+        "target_summary": "Push your hips straight back with a flat spine and upright shins, then stand tall at the top.",
         "key_checkpoints": [
-            "True hip hinge depth (hip angle <= 112 deg)",
-            "Vertical shins — do not turn deadlift into a squat (knee >= 112 deg)",
-            "Neutral braced torso (trunk inclination <= 72 deg, no lateral twist)",
-            "Complete upright hip lockout (>= 164 deg) without leaning backward",
+            "Push your hips backward to hinge cleanly",
+            "Keep shins mostly upright — don't turn it into a squat",
+            "Brace your back flat without rounding or twisting",
+            "Stand tall at the top without leaning backward",
+        ],
+        "clinical_checkpoints": [
+            "Peak hip flexion hinge <= 112 deg",
+            "Vertical shin maintenance (knee angle >= 112 deg, shin tilt <= 23 deg)",
+            "Controlled trunk inclination <= 73 deg with coronal pelvis tilt <= 7.5 deg",
+            "Full hip extension lockout >= 163 deg",
         ],
     },
     "lunge": {
         "id": "lunge",
-        "name": "Forward / Reverse Lunge",
-        "category": "Unilateral Lower Body",
-        "camera_guide": "Side or 45-deg diagonal view capturing both legs and torso.",
-        "primary_metric_label": "Lead Knee Angle",
-        "secondary_metric_label": "Torso Lean",
-        "target_summary": "Lower lead knee to <= 98 deg (~90 deg target) while keeping torso tall (<= 18 deg lean) and knee stable.",
+        "name": "Lunge",
+        "full_name": "Forward / Reverse Lunge",
+        "category": "Legs & Balance",
+        "camera_guide": "Stand sideways with enough room to step forward or backward.",
+        "primary_metric_label": "Front Knee",
+        "secondary_metric_label": "Upper Body",
+        "target_summary": "Step and lower until your front knee bends to 90 degrees while keeping your chest tall and balanced.",
         "key_checkpoints": [
-            "Full 90-deg bottom position (lead knee <= 98 deg)",
-            "Tall upright torso (forward lean <= 18 deg)",
-            "Knee stability (no excessive knee-over-toe shoot or inward cave)",
-            "Full standing recovery & controlled eccentric lowering",
+            "Lower until your front leg makes a clean L-shape",
+            "Keep your upper body tall — don't lean onto your front leg",
+            "Keep your front knee steady over your foot",
+            "Push smoothly back to full standing",
+        ],
+        "clinical_checkpoints": [
+            "Lead knee flexion <= 98 deg (~90 deg target)",
+            "Sagittal trunk inclination <= 18 deg",
+            "Anterior tibial translation ratio <= 0.42 with zero coronal knee valgus",
+            "Full standing knee extension >= 158 deg",
         ],
     },
     "bicep_curl": {
         "id": "bicep_curl",
-        "name": "Dumbbell / Barbell Bicep Curl",
-        "category": "Upper Body Isolation",
-        "camera_guide": "Side or 45-deg view showing shoulder, elbow, wrist, and hip.",
-        "primary_metric_label": "Elbow Angle",
-        "secondary_metric_label": "Upper-Arm Drift",
-        "target_summary": "Start from full >= 150 deg hang, curl to <= 58 deg top squeeze with <= 22 deg elbow drift and zero torso swing.",
+        "name": "Bicep Curl",
+        "full_name": "Dumbbell / Barbell Bicep Curl",
+        "category": "Arms",
+        "camera_guide": "Stand sideways so your shoulder, elbow, wrist, and back are visible.",
+        "primary_metric_label": "Arm Curl",
+        "secondary_metric_label": "Elbow Drift",
+        "target_summary": "Start with straight arms, curl all the way up while keeping elbows glued to your sides and back completely still.",
         "key_checkpoints": [
-            "Full top contraction (elbow flexion <= 58 deg)",
-            "Pinned upper arm (shoulder-elbow drift <= 22 deg — no forward elbow swing)",
-            "Zero body momentum (torso rocking <= 8.5 deg)",
-            "Full bottom stretch (>= 150 deg) & controlled lowering (>= 0.40s eccentric)",
+            "Squeeze the weight all the way up toward your shoulder",
+            "Keep elbows glued to your sides — don't swing them forward",
+            "Stand still — don't rock your back to lift the weight",
+            "Lower the weight all the way down slowly",
+        ],
+        "clinical_checkpoints": [
+            "Peak elbow flexion <= 58 deg",
+            "Glenohumeral flexion drift <= 22 deg",
+            "Dynamic trunk oscillation <= 8.5 deg and absolute trunk lean <= 14.5 deg",
+            "Full bottom elbow extension >= 152 deg with rep duration >= 0.85s",
         ],
     },
     "shoulder_press": {
         "id": "shoulder_press",
-        "name": "Overhead Shoulder Press",
-        "category": "Upper Body Vertical Push",
-        "camera_guide": "Front or 30-deg diagonal view showing hips, shoulders, elbows, and wrists overhead.",
-        "primary_metric_label": "Elbow Extension",
-        "secondary_metric_label": "Lumbar / Torso Arch",
-        "target_summary": "Press symmetrically from rack (<= 108 deg) to full >= 162 deg overhead lockout above head with <= 14 deg torso arch.",
+        "name": "Shoulder Press",
+        "full_name": "Overhead Shoulder Press",
+        "category": "Shoulders",
+        "camera_guide": "Face the camera or turn slightly angled so both arms show overhead.",
+        "primary_metric_label": "Arm Reach",
+        "secondary_metric_label": "Back Arch",
+        "target_summary": "Press evenly from shoulder height until both arms lock straight overhead without arching your lower back.",
         "key_checkpoints": [
-            "Full overhead lockout (elbow >= 162 deg with wrists stacked high above head)",
-            "Ribs stacked over pelvis (torso arch <= 14 deg, arch shift <= 9 deg)",
-            "Symmetrical left/right arm extension (bilateral delta <= 15 deg)",
-            "Full return to shoulder rack (<= 108 deg) under control",
+            "Press all the way up until your arms are straight overhead",
+            "Keep your core tight — don't arch your lower back",
+            "Push both arms up evenly at the same speed",
+            "Lower smoothly all the way back to your shoulders",
+        ],
+        "clinical_checkpoints": [
+            "Overhead elbow extension >= 162 deg with wrists superior to cranial landmark",
+            "Lumbar/trunk arch <= 14.5 deg and dynamic arch shift <= 9.0 deg",
+            "Bilateral elbow extension asymmetry <= 16 deg",
+            "Rack return flexion <= 108 deg with rep duration >= 0.90s",
         ],
     },
 }
+
+
+def humanize_coaching_text(raw: str) -> str:
+    """Convert technical biomechanical fault strings into simple everyday gym coaching cues."""
+    if not raw:
+        return ""
+    low = raw.lower()
+    if "shallow squat" in low or "hips stayed above parallel" in low:
+        return "Sit a little deeper — drop your hips down to knee height"
+    if "shallow push-up" in low:
+        return "Lower your chest closer to the floor"
+    if "horizontal floor plank" in low:
+        return "Get down into a floor push-up plank (camera to your side)"
+    if "hip sag" in low:
+        return "Tighten your abs — don't let your hips sag down"
+    if "hip pike" in low:
+        return "Lower your hips in line with your back — don't stick them up"
+    if "incomplete hip hinge" in low:
+        return "Push your hips further back before standing up"
+    if "squatting the deadlift" in low:
+        return "Push your hips back instead of bending your knees like a squat"
+    if "below horizontal" in low:
+        return "Keep your chest proud — don't let your shoulders drop too low"
+    if "shallow lunge" in low:
+        return "Drop your front knee a little lower (aim for a 90-degree bend)"
+    if "past toes" in low:
+        return "Sit your weight slightly further back so your knee stays over your foot"
+    if "valgus" in low or "caving inward" in low:
+        return "Push your knees outward — don't let them cave in"
+    if "lateral hip shift" in low:
+        return "Keep your weight balanced evenly on both legs"
+    if "trunk-shin mismatch" in low or "hips rising/folding" in low:
+        return "Lift your chest and hips together — don't let your hips shoot up first"
+    if "chest folding forward" in low or "torso folding forward" in low or "forward torso lean" in low:
+        return "Keep your chest up — try not to lean too far forward"
+    if "butt-wink" in low or "bottom relaxation" in low:
+        return "Stay tight at the bottom — don't relax and bounce"
+    if "incomplete top curl" in low:
+        return "Curl the weight higher toward your shoulder at the top"
+    if "upper-arm swinging" in low:
+        return "Keep your elbows glued to your sides — don't swing them forward"
+    if "torso momentum" in low or "rocking your back" in low:
+        return "Keep your body still — don't swing your back to lift the weight"
+    if "incomplete overhead lockout" in low:
+        return "Press all the way up until your arms are completely straight overhead"
+    if "uneven overhead press" in low:
+        return "Push both arms up evenly at the same speed"
+    if "lower-back arch" in low:
+        return "Squeeze your abs and glutes — don't arch your lower back"
+    if "shallow bottom rack" in low:
+        return "Lower the weights all the way back down to shoulder level"
+    if "incomplete lockout" in low:
+        return "Finish the rep completely — straighten all the way before the next rep"
+    if "rushed" in low:
+        return "Slow down — control the movement instead of bouncing fast"
+    if "go deeper" in low:
+        return "Keep going a little lower!"
+    if "lock out higher" in low:
+        return "Push a bit higher to lock your arms straight!"
+    if "target depth hit" in low:
+        return "Nice depth — push strong back to the top!"
+    if "full overhead lockout" in low:
+        return "Great lockout — lower smoothly back to your shoulders!"
+    if "step back" in low:
+        return "Step back a bit so your whole body fits in the camera"
+    if "ready" in low:
+        return "Ready when you are — start your next rep"
+    if "descending" in low:
+        return "Good — lower yourself smoothly with control"
+    if "pressing overhead" in low:
+        return "Press straight up overhead"
+    if "turn 45-90 deg" in low:
+        return "Turn sideways to the camera for better back tracking"
+    return raw
 
 
 @dataclass
@@ -134,6 +250,16 @@ class RepRecord:
     score_breakdown: Dict[str, int] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
+        plain_list = []
+        for iss in self.issues:
+            friendly = humanize_coaching_text(iss)
+            if friendly not in plain_list:
+                plain_list.append(friendly)
+        plain_note = (
+            "Great form — smooth control and full range!"
+            if self.correct
+            else (plain_list[0] if plain_list else "Try a slower, fuller movement on the next rep")
+        )
         return {
             "rep_number": self.rep_number,
             "correct": self.correct,
@@ -143,7 +269,9 @@ class RepRecord:
             "peak_secondary_metric": round(self.peak_secondary_metric, 1),
             "duration_sec": round(self.duration_sec, 2),
             "issues": self.issues,
+            "plain_issues": plain_list,
             "feedback": self.feedback,
+            "plain_feedback": plain_note,
             "score_breakdown": self.score_breakdown,
         }
 
@@ -1056,12 +1184,13 @@ class ExerciseFormSession:
 
         draw_hud_label(
             canvas,
-            f"CLEAN: {self.correct_reps}  |  FIX: {self.incorrect_reps}  |  SCORE: {self.form_score()}%",
+            f"GOOD: {self.correct_reps}  |  FIX: {self.incorrect_reps}  |  FORM: {self.form_score()}%",
             (16, 40),
             accent_bgr=COLOR_GOOD if self.incorrect_reps == 0 and self.correct_reps > 0 else COLOR_WARN,
             font_scale=0.56,
         )
-        draw_hud_label(canvas, self.last_cue[:64], (16, 82), accent_bgr=accent, font_scale=0.51)
+        friendly_hud_cue = humanize_coaching_text(self.last_cue)
+        draw_hud_label(canvas, friendly_hud_cue[:58], (16, 82), accent_bgr=accent, font_scale=0.51)
 
         if metrics.joint_focus:
             draw_hud_label(
@@ -1070,14 +1199,6 @@ class ExerciseFormSession:
                 (metrics.joint_focus[0] + 14, metrics.joint_focus[1]),
                 accent_bgr=accent,
                 font_scale=0.50,
-            )
-        if metrics.secondary_focus:
-            draw_hud_label(
-                canvas,
-                f"{self.meta['secondary_metric_label']}: {metrics.secondary_metric:.0f} deg",
-                (metrics.secondary_focus[0] + 14, metrics.secondary_focus[1] - 18),
-                accent_bgr=COLOR_GOOD if not metrics.instant_issues else COLOR_BAD,
-                font_scale=0.48,
             )
 
     def form_score(self) -> int:
@@ -1098,7 +1219,11 @@ class ExerciseFormSession:
             for iss in r.issues:
                 counts[iss] = counts.get(iss, 0) + 1
         return [
-            {"issue": k, "occurrences": v}
+            {
+                "issue": k,
+                "plain_issue": humanize_coaching_text(k),
+                "occurrences": v,
+            }
             for k, v in sorted(counts.items(), key=lambda item: item[1], reverse=True)
         ]
 
@@ -1106,12 +1231,14 @@ class ExerciseFormSession:
         return {
             "exercise_id": self.exercise_id,
             "exercise_name": self.meta["name"],
+            "full_exercise_name": self.meta.get("full_name", self.meta["name"]),
             "phase": self.phase,
             "correct_reps": self.correct_reps,
             "incorrect_reps": self.incorrect_reps,
             "total_reps": self.correct_reps + self.incorrect_reps,
             "form_score": self.form_score(),
             "cue": self.last_cue,
+            "plain_cue": humanize_coaching_text(self.last_cue),
             "status": self.last_status,
             "primary_metric_label": self.meta["primary_metric_label"],
             "secondary_metric_label": self.meta["secondary_metric_label"],
