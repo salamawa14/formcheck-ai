@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, Download, Send, Timer, Upload, X } from 'lucide-react';
 import { apiRequest, downloadPdfReport, mediaUrl } from '../api';
 import { canUseWebRtcCamera, isLikelyMobileDevice, requestCameraStream } from '../camera';
-import Athlete3DStage from './Athlete3DStage';
+import Athlete3DStage from './LazyAthleteStage';
+import AnalysisProgress from './AnalysisProgress';
 import MobileCameraUnlockCard from './MobileCameraUnlockCard';
 
 const VIEW_SLOTS = [
@@ -340,6 +341,14 @@ export default function PostureCheckView({ theme = 'dark', onSessionSaved }) {
           {loading ? 'Checking Your Posture...' : 'Check My Posture'}
         </button>
       </div>
+
+      {loading && (
+        <AnalysisProgress
+          title="Checking your posture"
+          steps={['Finding your body in each photo', 'Measuring your alignment', 'Comparing both sides', 'Writing your tips']}
+          stepMs={2000}
+        />
+      )}
 
       {error && (
         <div className="error-banner" style={{ marginBottom: '0.9rem' }}>
