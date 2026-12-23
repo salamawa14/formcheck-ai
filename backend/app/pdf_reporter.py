@@ -273,13 +273,27 @@ def build_posture_pdf(
         )
         story.append(m_tbl)
 
+    findings = payload.get("findings", [])
+    if findings:
+        story.append(Paragraph("Clinical Postural Deviations Detected", h2_style))
+        for f in findings:
+            story.append(
+                Paragraph(
+                    f"<b>• {f.get('title')}</b> ({f.get('measured')}, {str(f.get('severity', '')).upper()}) — {f.get('explanation')}",
+                    body_style,
+                )
+            )
+            story.append(Spacer(1, 4))
+
     exercises = payload.get("corrective_exercises", [])
     if exercises:
         story.append(Paragraph("Corrective Mobility & Strength Protocol", h2_style))
         for idx, ex in enumerate(exercises, start=1):
+            clinical_label = ex.get("clinical_name") or ex.get("name")
+            target_muscles = f" | <i>Target Anatomy: {ex.get('target')}</i>" if ex.get("target") else ""
             story.append(
                 Paragraph(
-                    f"<b>{idx}. {ex.get('name')}</b> ({ex.get('dosage')}) — <i>Addresses: {ex.get('addresses')}</i><br/>{ex.get('instructions')}",
+                    f"<b>{idx}. {clinical_label}</b> ({ex.get('dosage')}) — <i>Addresses: {ex.get('addresses')}</i>{target_muscles}<br/>{ex.get('instructions')}",
                     body_style,
                 )
             )
