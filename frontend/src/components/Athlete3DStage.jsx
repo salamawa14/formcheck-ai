@@ -883,7 +883,7 @@ export default function Athlete3DStage({
       // Camera framing (smoothly adapts to horizontal push-up pose and narrow screens)
       const wantY = anchor === 'plank' ? 0.75 : 1.08;
       const wantT = anchor === 'plank' ? 0.4 : 0.86;
-      const wantD = (anchor === 'plank' ? 4.4 : 3.95) * Math.max(1, 1.3 / aspect);
+      const wantD = (anchor === 'plank' ? 4.7 : 4.5) * Math.max(1, 1.3 / aspect);
       camY += (wantY - camY) * 0.08;
       camTargetY += (wantT - camTargetY) * 0.08;
       camDist += (wantD - camDist) * 0.08;
