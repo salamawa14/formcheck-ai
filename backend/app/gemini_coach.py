@@ -109,60 +109,54 @@ async def _call_gemini_generate_content(
 
 
 def _offline_workout_coaching(summary: Dict[str, Any]) -> str:
-    ex_name = summary.get("exercise_name", "Exercise")
+    ex_name = summary.get("exercise_name", "Workout")
     total = summary.get("total_reps", 0)
     correct = summary.get("correct_reps", 0)
     incorrect = summary.get("incorrect_reps", 0)
     score = summary.get("form_score", 0)
     issues = summary.get("top_issues", [])
 
-    lines = [
-        f"### {ex_name} Biomechanics Summary (Score: {score}/100)",
-        f"- **Completed Reps:** {total} total ({correct} clean, {incorrect} needing form adjustment).",
-    ]
     if total == 0:
-        lines.append(
-            "- **Observation:** No full rep cycles were completed. Ensure your full body stays inside the camera frame and move smoothly from start to target depth and back to lockout."
+        return (
+            f"We couldn't count a full {ex_name} rep yet.\n"
+            "• Step back a little so your whole body fits on screen.\n"
+            "• Move all the way down and all the way back up at a steady pace."
         )
-    elif not issues:
-        lines.append(
-            "- **Technique Verdict:** Excellent mechanical consistency across all repetitions. Range of motion and joint stacking stayed within target biomechanical thresholds."
+
+    if not issues:
+        return (
+            f"Awesome {ex_name} set — {correct} out of {total} reps looked super clean ({score}%)!\n"
+            "• Your depth, posture, and pace stayed steady from start to finish.\n"
+            "• Next set: keep this exact control, or try adding a tiny bit more weight."
         )
-        lines.append(
-            "- **Next Progression:** Increase load by 2.5-5% or add a 2-second eccentric pause at the bottom of each rep."
-        )
-    else:
-        lines.append("- **Primary Form Breakdowns Detected:**")
-        for item in issues[:3]:
-            lines.append(f"  - {item['issue']} *(observed in {item['occurrences']} rep(s))*")
-        lines.append(
-            "- **Actionable Coaching Fix:** Slow your eccentric phase to a 3-second count, brace your core 360 degrees before initiating each rep, and stop the set 1 rep before technique breaks down."
-        )
+
+    lines = [f"You finished {total} reps ({correct} good, {incorrect} to clean up — {score}%):"]
+    for item in issues[:2]:
+        friendly = item.get("plain_issue") or item.get("issue")
+        lines.append(f"• {friendly}")
+    lines.append("• Tip for next set: slow down on the way down and focus on full range rather than speed.")
     return "\n".join(lines)
 
 
 def _offline_posture_coaching(assessment: Dict[str, Any]) -> str:
     score = assessment.get("posture_score", 0)
-    grade = assessment.get("grade", "")
     findings = assessment.get("findings", [])
     exercises = assessment.get("corrective_exercises", [])
 
-    lines = [
-        f"### Standing Alignment Summary — {score}/100 ({grade})",
-    ]
     if not findings:
-        lines.append(
-            "Your coronal and sagittal landmarks align closely with the vertical plumb reference. Continue daily thoracic and hip mobility to preserve symmetry under heavy training."
+        return (
+            f"Great standing posture ({score}/100)! Your head, shoulders, and hips look nicely balanced. "
+            "Keep doing light daily stretching to stay loose."
         )
-    else:
-        lines.append("**Key Alignment Observations:**")
-        for f in findings[:4]:
-            lines.append(f"- **{f['title']} ({f['measured']} — {f['severity'].title()}):** {f['explanation']}")
-        if exercises:
-            top_names = ", ".join(ex["name"] for ex in exercises[:3])
-            lines.append(
-                f"\n**Daily 8-Minute Corrective Priority:** Perform **{top_names}** as part of your warm-up before strength training."
-            )
+
+    lines = [f"Overall posture score: {score}/100. Here is what stood out in simple terms:"]
+    for f in findings[:3]:
+        title = f.get("plain_title") or f.get("title")
+        expl = f.get("plain_explanation") or f.get("explanation")
+        lines.append(f"• {title}: {expl}")
+    if exercises:
+        top_names = ", ".join(ex["name"] for ex in exercises[:2])
+        lines.append(f"• Daily 5-minute fix: start with {top_names} before your workouts.")
     return "\n".join(lines)
 
 
@@ -177,23 +171,22 @@ async def generate_workout_coaching(
             "correct_reps": summary.get("correct_reps"),
             "incorrect_reps": summary.get("incorrect_reps"),
             "form_score": summary.get("form_score"),
-            "reps": summary.get("reps", [])[:15],
-            "top_issues": summary.get("top_issues", []),
+            "main_things_to_fix": [i.get("plain_issue") or i.get("issue") for i in summary.get("top_issues", [])],
         }
         prompt = (
-            "You are an elite strength & biomechanics coach analyzing RTMPose joint-angle data from an athlete's workout set.\n"
-            "Write a concise, practical, encouraging coaching summary in clean Markdown (max 190 words) covering:\n"
-            "1) What went well & overall rep quality\n"
-            "2) Specific mechanical errors across reps (referencing actual measured angles)\n"
-            "3) Two concrete cues + 1 mobility/activation drill for their next set.\n"
-            "Do not use medical diagnostic claims.\n\n"
-            f"RTMPose Telemetry JSON:\n{json.dumps(compact, indent=2)}"
+            "You are a friendly, down-to-earth personal trainer talking to a regular everyday gym beginner.\n"
+            "Write 3 to 4 short, super easy-to-understand bullet points (max 95 words total).\n"
+            "STRICT RULES:\n"
+            "- Use simple everyday words ONLY (e.g., 'keep your chest up', 'drop your hips lower', 'slow down').\n"
+            "- DO NOT use scientific jargon (no words like sagittal, coronal, eccentric, kinematics, RTMPose, flexion, or degree numbers — those belong only in the PDF report).\n"
+            "- Do not use markdown headings (#).\n\n"
+            f"Workout Summary:\n{json.dumps(compact, indent=2)}"
         )
         ai_text = await _call_gemini_generate_content(prompt, api_key=key)
         if ai_text:
             return {"source": "gemini", "text": ai_text}
 
-    return {"source": "biomechanics_engine", "text": _offline_workout_coaching(summary)}
+    return {"source": "coach_engine", "text": _offline_workout_coaching(summary)}
 
 
 async def generate_posture_coaching(
@@ -205,25 +198,25 @@ async def generate_posture_coaching(
     if key:
         compact = {
             "posture_score": assessment.get("posture_score"),
-            "grade": assessment.get("grade"),
-            "metrics": assessment.get("metrics"),
-            "findings": assessment.get("findings"),
-            "recommended_exercises": [e["name"] for e in assessment.get("corrective_exercises", [])],
+            "observations": [
+                f.get("plain_title") or f.get("title") for f in assessment.get("findings", [])
+            ],
+            "recommended_stretches": [e["name"] for e in assessment.get("corrective_exercises", [])],
         }
         prompt = (
-            "You are a sports biomechanics & posture specialist reviewing annotated RTMPose multi-view photos and measured joint angles.\n"
-            "Provide a clear, plain-English posture coaching summary in Markdown (max 210 words):\n"
-            "1) Key alignment takeaways linking what appears in the views with the RTMPose degree measurements\n"
-            "2) How these asymmetries impact gym lifts (squat, press, deadlift)\n"
-            "3) Priority order for the corrective routine.\n"
-            "Keep language non-diagnostic and practical.\n\n"
-            f"Measured Telemetry:\n{json.dumps(compact, indent=2)}"
+            "You are a friendly everyday posture & fitness coach talking to a normal person (NOT a doctor or scientist).\n"
+            "Look at their photos and summary and write 3 to 4 short, warm, super simple bullet points (max 105 words):\n"
+            "1) What looks good and what is slightly tilted in plain everyday words\n"
+            "2) How it might feel during daily life or workouts\n"
+            "3) Which 1 or 2 simple stretches to do first.\n"
+            "STRICT RULES: Zero medical/anatomical jargon, zero degree numbers, no markdown headers (#), no diagnosis.\n\n"
+            f"Summary:\n{json.dumps(compact, indent=2)}"
         )
         ai_text = await _call_gemini_generate_content(prompt, api_key=key, image_paths=annotated_images[:3])
         if ai_text:
             return {"source": "gemini", "text": ai_text}
 
-    return {"source": "biomechanics_engine", "text": _offline_posture_coaching(assessment)}
+    return {"source": "coach_engine", "text": _offline_posture_coaching(assessment)}
 
 
 async def ask_ai_coach(
@@ -234,28 +227,30 @@ async def ask_ai_coach(
     key = resolve_gemini_key(api_key_override)
     if key:
         prompt = (
-            "You are FormCheck AI Coach. Answer the athlete's question directly and practically in 3-6 concise bullet points or sentences "
-            "based on their actual RTMPose session measurements below. Stay non-diagnostic and actionable.\n\n"
-            f"Session Context:\n{json.dumps(context_payload, indent=2)[:3500]}\n\n"
-            f"Athlete Question: {question}"
+            "You are a friendly personal trainer talking to a regular user. Answer their question in 2 to 4 short, simple, "
+            "easy-to-follow sentences or bullets. Avoid scientific/anatomical jargon and degree formulas.\n\n"
+            f"Session Context:\n{json.dumps(context_payload, indent=2)[:2800]}\n\n"
+            f"User Question: {question}"
         )
         ai_text = await _call_gemini_generate_content(prompt, api_key=key)
         if ai_text:
             return {"source": "gemini", "answer": ai_text}
 
-    # Smart deterministic fallback response using context_payload
     issues = context_payload.get("top_issues") or context_payload.get("findings") or []
     if issues:
-        first_label = issues[0].get("issue") or issues[0].get("title") or "your primary form deviation"
+        first_label = (
+            issues[0].get("plain_issue")
+            or issues[0].get("plain_title")
+            or issues[0].get("issue")
+            or issues[0].get("title")
+            or "your main form tip"
+        )
         fallback = (
-            f"Based on your RTMPose measurements, prioritize fixing **{first_label}** first:\n"
-            "- Start with 5 minutes of targeted mobility/activation before loading the movement.\n"
-            "- Reduce working weight by 10-15% and focus on a controlled 3-second tempo while watching joint alignment.\n"
-            "- Configure a Gemini API key in the top bar anytime to unlock live conversational AI follow-ups."
+            f"Focus on this first: {first_label}.\n"
+            "• Use a lighter weight and move slowly so you can feel the right position.\n"
+            "• Warm up for 3–5 minutes before your set."
         )
     else:
-        fallback = (
-            "Your measured alignment and rep mechanics look solid! Focus on progressive overload with controlled eccentric tempo. "
-            "(Tip: Add your Gemini API key in AI Settings to enable custom conversational Q&A.)"
-        )
-    return {"source": "biomechanics_engine", "answer": fallback}
+        fallback = "Your form looked solid! Keep moving at a steady, controlled pace and gradually challenge yourself."
+    return {"source": "coach_engine", "answer": fallback}
+
