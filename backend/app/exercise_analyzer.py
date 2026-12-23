@@ -824,9 +824,10 @@ class ExerciseFormSession:
             issues.insert(0, f"{shallow_msg} (reached {min_p:.0f} deg)")
             rom_pts = max(4.0, 40.0 - (min_p - target_th) * 1.65)
         else:
-            # Inside target depth: full 40 only near ideal biomechanical depth (e.g. 84-90 deg squat); slight 1-4 pt taper near boundary
-            dist_from_ideal = max(0.0, abs(min_p - ideal_deg) - 4.0)
-            rom_pts = max(33.0, 40.0 - dist_from_ideal * 0.45)
+            # Inside valid target zone: full 40 at or deeper than ideal_deg; smooth 0-5 pt taper near upper threshold boundary
+            margin_above_ideal = max(0.0, min_p - ideal_deg)
+            band_width = max(target_th - ideal_deg, 1.0)
+            rom_pts = max(35.0, 40.0 - (margin_above_ideal / band_width) * 5.0)
 
         # Squat specific hip-crease vs knee vertical check at bottom turnaround
         if ex == "squat":
@@ -889,30 +890,23 @@ class ExerciseFormSession:
         else:
             lockout_pts = max(8.0, 12.0 - max(0.0, lockout_target - worst_ext) * 0.45)
 
-        # 4. Tempo & Eccentric Control (0 - 13 pts)
+        # 4. Tempo & Eccentric Control (0 - 13 pts) — isometric-pause safe
         min_rep_dur = 0.85 if ex == "bicep_curl" else 0.95
-        min_phase_dur = 0.32 if ex == "bicep_curl" else 0.38
-        if dur < min_rep_dur or eccentric_dur < min_phase_dur or concentric_dur < 0.28:
-            if ex == "bicep_curl" and concentric_dur >= 0.30 and eccentric_dur < min_phase_dur:
-                issues.append("Rushed eccentric descent — control the movement")
-            elif ex == "bicep_curl" and dur < min_rep_dur:
-                issues.append(f"Rushed rep ({dur:.2f}s) — control both squeeze and lowering")
-            else:
-                issues.append(f"Rushed uncontrolled bounce ({dur:.2f}s) — use a 1.5-3s controlled tempo")
-            tempo_pts = max(2.0, 13.0 * (min(dur / min_rep_dur, eccentric_dur / min_phase_dur) * 0.75))
-        elif 1.45 <= dur <= 4.2:
+        if dur < min_rep_dur:
+            issues.append(f"Rushed uncontrolled bounce ({dur:.2f}s) — use a 1.5-3s controlled tempo")
+            tempo_pts = max(2.0, 10.0 * (dur / min_rep_dur))
+        elif 1.55 <= dur <= 4.5:
             tempo_pts = 13.0
-        elif dur < 1.45:
-            # Slightly brisk (e.g. 1.0 - 1.4s): valid rep, slight 1-3 pt deduction from perfection
-            tempo_pts = 9.5 + (dur - min_rep_dur) / max(1.45 - min_rep_dur, 0.1) * 3.5
+        elif dur < 1.55:
+            tempo_pts = 9.5 + ((dur - min_rep_dur) / max(1.55 - min_rep_dur, 0.1)) * 3.5
         else:
             tempo_pts = 11.5
 
         # Explicit fault penalty cap: any rep with a real detected biomechanical fault CANNOT score >= 80%!
         raw_total = rom_pts + align_pts + lockout_pts + tempo_pts
         if issues:
-            fault_deduction = 8.0 + 6.0 * (len(issues) - 1)
-            raw_total = min(76.0, raw_total - fault_deduction)
+            fault_deduction = 11.0 + 7.0 * (len(issues) - 1)
+            raw_total = min(75.0, raw_total - fault_deduction)
 
         rep_score = int(max(12, min(99, round(raw_total))))
         breakdown = {
@@ -972,19 +966,21 @@ class ExerciseFormSession:
         else:
             rack_pts = max(9.0, 12.0 - max(0.0, worst_rack - 96.0) * 0.2)
 
-        # 4. Tempo & Lowering Control (0 - 13 pts)
-        if dur < 0.90 or eccentric_dur < 0.30 or concentric_dur < 0.28:
+        # 4. Tempo & Lowering Control (0 - 13 pts) — isometric-pause safe
+        if dur < 0.90:
             issues.append(f"Rushed press tempo ({dur:.2f}s) — control the eccentric lowering")
-            tempo_pts = max(3.0, 9.0 * min(dur / 0.90, eccentric_dur / 0.30))
-        elif 1.4 <= dur <= 4.2:
+            tempo_pts = max(3.0, 9.5 * (dur / 0.90))
+        elif 1.5 <= dur <= 4.5:
             tempo_pts = 13.0
+        elif dur < 1.5:
+            tempo_pts = 9.5 + ((dur - 0.90) / 0.60) * 3.5
         else:
-            tempo_pts = 10.5
+            tempo_pts = 11.5
 
         raw_total = rom_pts + align_pts + rack_pts + tempo_pts
         if issues:
-            fault_deduction = 8.0 + 6.0 * (len(issues) - 1)
-            raw_total = min(76.0, raw_total - fault_deduction)
+            fault_deduction = 11.0 + 7.0 * (len(issues) - 1)
+            raw_total = min(75.0, raw_total - fault_deduction)
 
         rep_score = int(max(12, min(99, round(raw_total))))
         breakdown = {
