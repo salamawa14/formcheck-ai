@@ -200,7 +200,7 @@ export default function App() {
               className={`nav-tab ${activeTab === 'exercise' ? 'active' : ''}`}
               onClick={() => setActiveTab('exercise')}
             >
-              <Dumbbell size={16} /> Workout Coach
+              <Dumbbell size={17} /> <span className="nav-label">Workout</span>
             </button>
             <button
               id="nav-posture-check"
@@ -208,7 +208,7 @@ export default function App() {
               className={`nav-tab ${activeTab === 'posture' ? 'active' : ''}`}
               onClick={() => setActiveTab('posture')}
             >
-              <ScanLine size={16} /> Posture Check
+              <ScanLine size={17} /> <span className="nav-label">Posture</span>
             </button>
             <button
               id="nav-history"
@@ -219,7 +219,7 @@ export default function App() {
                 refreshHistory();
               }}
             >
-              <History size={16} /> Saved Log
+              <History size={17} /> <span className="nav-label">Log</span>
             </button>
           </nav>
 
@@ -232,7 +232,7 @@ export default function App() {
               title="Configure Shared Gemini Coach Key"
             >
               <KeyRound size={15} style={{ color: geminiConnected ? 'var(--good-color)' : 'var(--warn-color)' }} />
-              <span style={{ fontSize: '0.82rem' }}>{geminiConnected ? 'AI Coach Ready' : 'Connect AI Key'}</span>
+              <span className="hide-sm" style={{ fontSize: '0.82rem' }}>{geminiConnected ? 'AI Coach Ready' : 'Connect AI Key'}</span>
             </button>
 
             <button
