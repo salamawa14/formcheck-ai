@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, Download, Send, Timer, Upload, X } from 'lucide-react';
 import { apiRequest, downloadPdfReport, mediaUrl } from '../api';
 import { canUseWebRtcCamera, isLikelyMobileDevice, requestCameraStream } from '../camera';
-import Athlete3DStage from './LazyAthleteStage';
+import ExerciseDemoStage from './ExerciseDemoStage';
 import AnalysisProgress from './AnalysisProgress';
 import MobileCameraUnlockCard from './MobileCameraUnlockCard';
 
@@ -397,10 +397,9 @@ export default function PostureCheckView({ theme = 'dark', onSessionSaved }) {
               )}
             </div>
 
-            {/* Interactive 3D Posture Mirroring Stage */}
-            <Athlete3DStage
+            {/* 3D Tactile Posture Alignment Blueprint */}
+            <ExerciseDemoStage
               mode="posture"
-              theme={theme}
               postureFindings={result.findings || []}
               compact
             />

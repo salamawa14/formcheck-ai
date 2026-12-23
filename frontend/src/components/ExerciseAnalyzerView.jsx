@@ -23,7 +23,7 @@ import {
   pickRecorderMimeType,
   requestCameraStream,
 } from '../camera';
-import Athlete3DStage from './LazyAthleteStage';
+import ExerciseDemoStage from './ExerciseDemoStage';
 import AnalysisProgress from './AnalysisProgress';
 import MobileCameraUnlockCard from './MobileCameraUnlockCard';
 
@@ -1061,11 +1061,11 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
             }}
           >
             <div>
-              <h2 style={{ fontSize: '1.18rem', textTransform: 'uppercase' }}>3D Form &amp; Rep Coach</h2>
+              <h2 style={{ fontSize: '1.18rem', textTransform: 'uppercase' }}>Real Form Demo &amp; Rep Coach</h2>
               <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
                 {detectedFaultZones.length > 0
-                  ? 'Red glowing joints show what to fix on your next set'
-                  : 'Highlighted joints show what to control during this exercise'}
+                  ? 'Red badges highlight the exact areas to fix on your next set'
+                  : 'Watch the real athlete demo — switch to 0.5x slow-mo anytime'}
               </span>
             </div>
 
@@ -1082,11 +1082,10 @@ export default function ExerciseAnalyzerView({ exercises, theme = 'dark', onSess
             )}
           </div>
 
-          {/* Interactive 3D WebGL Athlete Mannequin */}
-          <Athlete3DStage
+          {/* 3D Tactile Monitor playing Real Human Exercise Demo */}
+          <ExerciseDemoStage
             mode="exercise"
             exerciseId={selectedId}
-            theme={theme}
             faultZones={detectedFaultZones}
             compact={Boolean(result || liveActive || recorderOpen || videoPreviewUrl)}
           />
