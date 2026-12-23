@@ -9,6 +9,16 @@ export function mediaUrl(path) {
   return `${API_BASE}${path.startsWith('/') ? '' : '/'}${path}`;
 }
 
+export function buildWebSocketUrl(path) {
+  const normalized = path.startsWith('/') ? path : `/${path}`;
+  if (API_BASE && (API_BASE.startsWith('http://') || API_BASE.startsWith('https://'))) {
+    const wsBase = API_BASE.replace(/^http/, 'ws');
+    return `${wsBase}${normalized}`;
+  }
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}${normalized}`;
+}
+
 export function getStoredToken() {
   return localStorage.getItem('formcheck_token') || '';
 }
